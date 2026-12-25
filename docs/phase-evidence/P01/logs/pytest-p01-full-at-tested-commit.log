@@ -1,0 +1,17 @@
+tested_commit=2ba9cbb4f8363f8ad383df2405bcb662642904dd
+source=clean git archive of 2ba9cbb4f8363f8ad383df2405bcb662642904dd extracted to a temporary directory outside the workspace
+command=python -m pytest -q (full backend suite)
+started_utc=2026-12-25T09:55:28Z
+postgres_service=postgres:16-alpine via local docker compose (loopback only)
+---
+...............................................................          [100%]
+============================== warnings summary ===============================
+D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\.venv\Lib\site-packages\starlette\testclient.py:37
+  D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+63 passed, 1 warning in 8.29s
+---
+exit_code=0
+finished_utc=2026-12-25T09:55:43Z

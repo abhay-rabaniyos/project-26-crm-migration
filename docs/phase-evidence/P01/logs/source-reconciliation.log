@@ -1,0 +1,96 @@
+Tested source reconciliation
+generated_utc=2026-12-25T09:56:07Z
+
+== Commits ==
+1a78058aa56a5a0986967c8c6e76a619fb2cb076 docs(p01-w01): record W01 commit and push evidence
+2ba9cbb4f8363f8ad383df2405bcb662642904dd feat(p01-w01): add tenant, membership and scoped project foundation
+309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea Update repository-root Repomix snapshot
+32d103d39dcff3068504137df40e193f1c34826a Restore product bible and sanitized repository snapshot
+
+== Diff 309b67f..2ba9cbb (P01 start to W01 implementation commit) ==
+ .env.example                                       |  23 ++
+ backend/app/config.py                              |  72 +++++
+ backend/app/db/__init__.py                         |   0
+ backend/app/db/connection.py                       |  35 +++
+ backend/app/db/migrate.py                          | 126 ++++++++
+ .../0001_tenant_membership_project_foundation.sql  |  86 ++++++
+ backend/app/dependencies.py                        |  50 ++++
+ backend/app/errors.py                              |  19 ++
+ backend/app/identity/__init__.py                   |   0
+ backend/app/identity/development.py                | 111 +++++++
+ backend/app/main.py                                |  33 ++-
+ backend/app/repositories/__init__.py               |   0
+ backend/app/repositories/projects.py               | 183 ++++++++++++
+ backend/app/routes/migration_routes.py             |   9 +-
+ backend/app/routes/project_routes.py               | 124 ++++++++
+ backend/app/scope/__init__.py                      |   0
+ backend/app/scope/context.py                       |  50 ++++
+ .../orchestrators/migration_orchestrator.py        |  18 +-
+ backend/fixtures/w01_development_fixtures.sql      |  46 +++
+ backend/requirements.txt                           |   1 +
+ backend/tests/conftest.py                          |  83 ++++++
+ backend/tests/test_w01_legacy_boundary.py          | 105 +++++++
+ backend/tests/test_w01_migrations.py               | 168 +++++++++++
+ backend/tests/test_w01_projects_api.py             | 329 +++++++++++++++++++++
+ docker-compose.yml                                 |  33 +++
+ .../P01_Business_Questions.md                      |  13 +
+ docs/DATABASE_SETUP.md                             | 179 +++++++++++
+ docs/REPO_LINKAGE.md                               |  21 ++
+ docs/gap-analysis/GAP_REGISTER.csv                 |   4 +
+ docs/phase-evidence/P01/P01_EVIDENCE_MANIFEST.csv  |  15 +
+ docs/phase-evidence/P01/P01_W01_GITHUB_COMMENT.md  |  42 +++
+ docs/phase-evidence/P01/P01_W01_REPORT.md          | 258 ++++++++++++++++
+ docs/phase-evidence/P01/README.md                  |  27 ++
+ docs/phase-evidence/P01/SHA256SUMS                 |  15 +
+ .../phase-evidence/P01/logs/compose-live-smoke.log |  42 +++
+ docs/phase-evidence/P01/logs/compose-postgres.log  |  11 +
+ docs/phase-evidence/P01/logs/final-state.txt       |  47 +++
+ docs/phase-evidence/P01/logs/migration-cli.log     |  56 ++++
+ docs/phase-evidence/P01/logs/pip-freeze.txt        |  52 ++++
+ .../P01/logs/pytest-p00-regression.log             |   9 +
+ docs/phase-evidence/P01/logs/pytest-p01-full.log   |   9 +
+ docs/phase-evidence/P01/logs/starting-state.txt    |  40 +++
+ .../P01/scripts/generate_evidence_manifest.py      |  78 +++++
+ .../P01/source/instructions_sha256.txt             |  16 +
+ .../P01/validation/P01_W01_VALIDATION_RESULTS.csv  |  21 ++
+ 45 files changed, 2653 insertions(+), 6 deletions(-)
+
+== Runtime/test files changed in 309b67f..2ba9cbb ==
+.env.example
+backend/app/config.py
+backend/app/db/__init__.py
+backend/app/db/connection.py
+backend/app/db/migrate.py
+backend/app/db/migrations/0001_tenant_membership_project_foundation.sql
+backend/app/dependencies.py
+backend/app/errors.py
+backend/app/identity/__init__.py
+backend/app/identity/development.py
+backend/app/main.py
+backend/app/repositories/__init__.py
+backend/app/repositories/projects.py
+backend/app/routes/migration_routes.py
+backend/app/routes/project_routes.py
+backend/app/scope/__init__.py
+backend/app/scope/context.py
+backend/app/services/orchestrators/migration_orchestrator.py
+backend/fixtures/w01_development_fixtures.sql
+backend/requirements.txt
+backend/tests/conftest.py
+backend/tests/test_w01_legacy_boundary.py
+backend/tests/test_w01_migrations.py
+backend/tests/test_w01_projects_api.py
+docker-compose.yml
+
+== Diff 2ba9cbb..1a78058 (implementation commit to evidence-only commit) ==
+ docs/REPO_LINKAGE.md                              |  8 +++---
+ docs/phase-evidence/P01/P01_EVIDENCE_MANIFEST.csv |  7 +++---
+ docs/phase-evidence/P01/P01_W01_GITHUB_COMMENT.md |  7 ++++--
+ docs/phase-evidence/P01/P01_W01_REPORT.md         | 30 +++++++++++++++++------
+ docs/phase-evidence/P01/README.md                 |  8 +++---
+ docs/phase-evidence/P01/SHA256SUMS                |  9 ++++---
+ docs/phase-evidence/P01/logs/git-push.txt         | 12 +++++++++
+ 7 files changed, 58 insertions(+), 23 deletions(-)
+
+== Runtime/test files changed in 2ba9cbb..1a78058 (must be empty) ==
+(end)

@@ -270,3 +270,19 @@ Evidence: `P01_W01_VALIDATION_RESULTS.csv`, `P01_W01_GITHUB_COMMENT.md`,
 - **Push result:** `309b67f..2ba9cbb  main -> main` to `fde`; remote `main` verified at `2ba9cbb4f8363f8ad383df2405bcb662642904dd` via GitHub API. Log: `logs/git-push.txt`.
 - **Tested revision equivalence:** no runtime or test file changed after the recorded validation runs; only this handoff/evidence record was added in a follow-up docs commit.
 - **Evidence hashes:** `P01_EVIDENCE_MANIFEST.csv` and `SHA256SUMS` were regenerated after this record was added.
+
+## 11. Review evidence reconciliation (2026-12-25)
+
+Prepared in response to owner review comments. This section adds evidence only;
+no runtime or test file changed. W02–W04 code was not added in this update.
+
+| Item | Result |
+| --- | --- |
+| Exact tested commit | `2ba9cbb4f8363f8ad383df2405bcb662642904dd` (clean `git archive` extracted to a temporary directory outside the workspace) |
+| Test re-execution at tested commit | `python -m pytest -q` (full backend suite, real PostgreSQL 16.16): **63 passed**, 0 skipped, exit 0; log `logs/pytest-p01-full-at-tested-commit.log` |
+| Tested-source relationship | P01 start `309b67f` -> implementation commit `2ba9cbb` (45 files, all W01 work) -> evidence-only commit `1a78058` (docs/evidence only; runtime/test diff empty); log `logs/source-reconciliation.log` |
+| Fresh Repomix for tested source | `repomix/repomix-output.xml`, generated from the clean archive of `2ba9cbb` with `repomix@1.19.0`; SHA-256 `1a5584ac4bc0e800491700d54a868b265e53b4c70bb5ed3271a9954367c053ff`; 263,478 bytes; 64 files included of 135 tracked; coverage manifest `repomix/P01_REPOMIX_MANIFEST.csv` |
+| Repomix security exclusion | `.env.example` matched the include pattern but Repomix's security check flagged and excluded it; it contains placeholders only and was verified separately (SHA-256 `1343e443be690c1d30140a161a7a1ca4ef99a75903c8bd82fce5eb5204422da2`) |
+| Gap register | GAP-P01-01..04 updated with tested commit `2ba9cbb`, Repomix hash `1a5584ac...` and new evidence references |
+| Repository accessibility | FDE Project 26 repository is private; the connected account has write permission only and cannot change visibility or add collaborators. Owner action pending: publish the repository or add the reviewer. No public URL exists yet. |
+| Review response document | `docs/phase-evidence/P01/P01_REVIEW_RESPONSE.md` |

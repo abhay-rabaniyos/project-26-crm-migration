@@ -1,0 +1,48 @@
+[2m
+📦 Repomix v1.19.0
+[22m
+[2mNo custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.ts, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.mts, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.cts, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.js, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.mjs, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.cjs, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.json5, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.jsonc, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.[22m
+[K[?25l⠋ Initializing...
+[K[1A[K[?25l⠙ Searching for files...
+[K[1A[K[?25l⠹ Searching for files...
+[K[1A[K[?25l⠸ Collecting files...
+[K[1A[K[?25l⠼ Processing file... (65/65) [2mREADME.md[22m
+[K[1A[K[?25l⠴ Processing file... (65/65) [2mREADME.md[22m
+[K[1A[K[?25l⠦ Processing file... (65/65) [2mREADME.md[22m
+[K[1A[K[?25l⠧ Processing file... (65/65) [2mREADME.md[22m
+[K[1A[K[?25l⠇ Processing file... (65/65) [2mREADME.md[22m
+[K[1A[K[?25l⠏ Processing file... (65/65) [2mREADME.md[22m
+[K[1A[K[?25l⠋ Generating output...
+[K[1A[K[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+[2m──────────────────────────────[22m
+1.  frontend/src/App.tsx [2m(8,305 tokens, 35,346 chars, 13.6%)[22m
+2.  frontend/src/styles.css [2m(7,522 tokens, 22,008 chars, 12.3%)[22m
+3.  backend/app/services/orchestrators/migration_orchestrator.py [2m(5,128 tokens, 25,065 chars, 8.4%)[22m
+4.  backend/tests/test_migration_workflow.py [2m(4,916 tokens, 21,717 chars, 8%)[22m
+5.  backend/tests/test_w01_projects_api.py [2m(2,800 tokens, 11,224 chars, 4.6%)[22m
+
+🔎 Security Check:
+[2m──────────────────[22m
+[33m1 suspicious file(s) detected and excluded from the output:[39m
+1. .env.example
+[2m   - 1 security issue detected[22m
+[33m
+These files have been excluded from the output for security reasons.[39m
+[33mPlease review these files for potential sensitive information.[39m
+
+
+📊 Pack Summary:
+[2m────────────────[22m
+  Total Files: 64 files
+ Total Tokens: 61,073 tokens
+  Total Chars: 2,63,314 chars
+       Output: D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\repomix\repomix-output.xml
+     Security: [33m1 suspicious file(s) detected and excluded[39m
+
+[32m🎉 All Done![39m
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at [4mhttps://repomix.com[24m

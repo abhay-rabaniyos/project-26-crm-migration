@@ -35,7 +35,13 @@ Fields are marked PENDING or NOT_SUPPLIED where owner input was not supplied.
 | P01 starting revision | `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` (local `main` HEAD before W01 edits) |
 | Target repository | `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform` (`fde` remote) |
 | W01 tested revision | Working tree based on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`; committed unchanged as `2ba9cbb4f8363f8ad383df2405bcb662642904dd` |
+| W01 exact tested commit | `2ba9cbb4f8363f8ad383df2405bcb662642904dd`; full backend suite re-executed on a clean git archive of this commit with real PostgreSQL: 63 passed, exit 0 (`docs/phase-evidence/P01/logs/pytest-p01-full-at-tested-commit.log`) |
 | W01 commit / push | `2ba9cbb4f8363f8ad383df2405bcb662642904dd` on `main`; push `309b67f..2ba9cbb`; remote `main` verified at the same SHA |
+| W01 evidence-only commit | `1a78058aa56a5a0986967c8c6e76a619fb2cb076`; docs/evidence only, runtime/test diff empty (`docs/phase-evidence/P01/logs/source-reconciliation.log`) |
+| W01 commit comparison link | `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform/compare/309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea...2ba9cbb4f8363f8ad383df2405bcb662642904dd` (repository is PRIVATE; owner will publish it or add the reviewer) |
+| W01 tested-commit Repomix | `docs/phase-evidence/P01/repomix/repomix-output.xml`; SHA-256 `1a5584ac4bc0e800491700d54a868b265e53b4c70bb5ed3271a9954367c053ff`; 64 files included of 135 tracked at `2ba9cbb`; coverage manifest `docs/phase-evidence/P01/repomix/P01_REPOMIX_MANIFEST.csv` |
+| Public application / evidence repository URL | **PENDING** — the FDE Project 26 repository is private; the connected account has write permission only and cannot change visibility or add collaborators |
+| W01 review response | `docs/phase-evidence/P01/P01_REVIEW_RESPONSE.md` |
 | Approved instructions repository URL + SHA | **NOT_SUPPLIED** — local supplied artifacts hashed in `docs/phase-evidence/P01/source/instructions_sha256.txt` |
 | Phase discussion link | **NOT_SUPPLIED** — local owner instruction message recorded above |
 | Owner / reviewer | **PENDING** owner review and approval |
