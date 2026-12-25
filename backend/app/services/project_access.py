@@ -79,6 +79,7 @@ def require_project_access(
         cursor.execute(
             """
             SELECT
+                m.user_id AS membership_user_id,
                 m.role AS membership_role,
                 m.status AS membership_status,
                 g.grant_role AS grant_role
@@ -93,7 +94,20 @@ def require_project_access(
         )
         row = cursor.fetchone()
 
-    if row is None or row["membership_status"] != "ACTIVE":
+    if row is None:
+        raise ApiError(403, "MEMBERSHIP_DISABLED", "The membership is disabled.")
+
+    if (
+        row["membership_user_id"] != scope.user_id
+        or row["membership_role"] != scope.role
+    ):
+        raise ApiError(
+            403,
+            "IDENTITY_MEMBERSHIP_MISMATCH",
+            "The resolved identity does not match the supplied membership.",
+        )
+
+    if row["membership_status"] != "ACTIVE":
         raise ApiError(403, "MEMBERSHIP_DISABLED", "The membership is disabled.")
 
     if row["grant_role"] is None:

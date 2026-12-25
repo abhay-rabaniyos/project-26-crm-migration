@@ -155,6 +155,38 @@ class ProjectGrantRepository:
     def __init__(self, connection: psycopg.Connection) -> None:
         self._connection = connection
 
+    def list_for_membership(self, scope: ScopeContext) -> list[ProjectGrant]:
+        with self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    id,
+                    tenant_id,
+                    project_id,
+                    membership_id,
+                    grant_role,
+                    created_at,
+                    updated_at
+                FROM project_grants
+                WHERE tenant_id = %s AND membership_id = %s
+                ORDER BY project_id
+                """,
+                (scope.tenant_id, scope.membership_id),
+            )
+            rows = cursor.fetchall()
+        return [
+            ProjectGrant(
+                id=row["id"],
+                tenant_id=row["tenant_id"],
+                project_id=row["project_id"],
+                membership_id=row["membership_id"],
+                grant_role=row["grant_role"],
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+            )
+            for row in rows
+        ]
+
     def list_for_project(
         self,
         scope: ScopeContext,

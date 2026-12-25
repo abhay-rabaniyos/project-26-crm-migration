@@ -11,7 +11,7 @@ from app.db.connection import open_connection
 from app.dependencies import require_project_scope
 from app.errors import ApiError, ProjectExternalIdConflict
 from app.repositories.audit import record_audit_event
-from app.repositories.projects import Project, ProjectRepository
+from app.repositories.projects import Project, ProjectGrantRepository, ProjectRepository
 from app.scope.context import ScopeContext
 
 router = APIRouter(prefix="/api/v1", tags=["Scoped projects"])
@@ -72,9 +72,76 @@ class ProjectListResponse(BaseModel):
     offset: int
 
 
+class ProjectGrantResponse(BaseModel):
+    project_id: UUID
+    grant_role: str
+
+
+class MeResponse(BaseModel):
+    user_id: UUID
+    subject: str
+    display_name: str
+    tenant_id: UUID
+    tenant_slug: str
+    tenant_name: str
+    membership_id: UUID
+    membership_role: str
+    project_grants: list[ProjectGrantResponse]
+
+
 def _open_project_connection(settings: Settings) -> psycopg.Connection:
     assert settings.database_url is not None
     return open_connection(settings.database_url)
+
+
+@router.get("/me", response_model=MeResponse)
+def get_me(
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> MeResponse:
+    scope, settings = context
+    with _open_project_connection(settings) as connection:
+        profile = connection.execute(
+            """
+            SELECT
+                u.id AS user_id,
+                u.subject,
+                u.display_name,
+                t.id AS tenant_id,
+                t.slug AS tenant_slug,
+                t.name AS tenant_name,
+                m.id AS membership_id,
+                m.role AS membership_role
+            FROM memberships m
+            JOIN users u ON u.id = m.user_id
+            JOIN tenants t ON t.id = m.tenant_id
+            WHERE m.tenant_id = %s AND m.id = %s AND m.user_id = %s
+            """,
+            (scope.tenant_id, scope.membership_id, scope.user_id),
+        ).fetchone()
+        if profile is None:
+            raise ApiError(
+                403,
+                "IDENTITY_MEMBERSHIP_MISMATCH",
+                "The resolved identity does not match the supplied membership.",
+            )
+        grants = ProjectGrantRepository(connection).list_for_membership(scope)
+    return MeResponse(
+        user_id=profile["user_id"],
+        subject=profile["subject"],
+        display_name=profile["display_name"],
+        tenant_id=profile["tenant_id"],
+        tenant_slug=profile["tenant_slug"],
+        tenant_name=profile["tenant_name"],
+        membership_id=profile["membership_id"],
+        membership_role=profile["membership_role"],
+        project_grants=[
+            ProjectGrantResponse(
+                project_id=grant.project_id,
+                grant_role=grant.grant_role,
+            )
+            for grant in grants
+        ],
+    )
 
 
 @router.get("/projects", response_model=ProjectListResponse)

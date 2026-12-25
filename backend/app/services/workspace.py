@@ -45,6 +45,59 @@ def _audit(
     )
 
 
+def _audit_denied_after_rollback(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    attempted_action: str,
+    reason_code: str,
+    correlation_id: str | None,
+    entity_type: str = "PROJECT",
+    entity_id: UUID | None = None,
+) -> None:
+    record_audit_event(
+        connection,
+        tenant_id=scope.tenant_id,
+        project_id=project_id,
+        actor_user_id=scope.user_id,
+        actor_membership_id=scope.membership_id,
+        action="PROJECT_ACTION_DENIED",
+        entity_type=entity_type,
+        entity_id=entity_id or project_id,
+        correlation_id=correlation_id,
+        metadata={
+            "attempted_action": attempted_action,
+            "reason_code": reason_code,
+        },
+    )
+
+
+def _lock_active_project(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+) -> None:
+    """Serialise new work with archive/reopen and reject archived projects."""
+    row = connection.execute(
+        """
+        SELECT status
+        FROM projects
+        WHERE tenant_id = %s AND id = %s
+        FOR SHARE
+        """,
+        (scope.tenant_id, project_id),
+    ).fetchone()
+    if row is None:
+        raise ApiError(404, "PROJECT_NOT_FOUND", "Project was not found.")
+    if row["status"] != "ACTIVE":
+        raise ApiError(
+            409,
+            "PROJECT_ARCHIVED",
+            "The project is archived; new work is blocked.",
+        )
+
+
 def analyze_project_request(
     connection: psycopg.Connection,
     scope: ScopeContext,
@@ -64,32 +117,45 @@ def analyze_project_request(
         correlation_id=correlation_id,
     )
     result = run_advisory_analysis(request, record_legacy_audit=False)
-    with connection.transaction():
-        run = WorkflowRepository(connection).create_run(
-            scope,
-            project_id,
-            result,
-            source_schema_name=request.source_schema.name,
-            destination_schema_name=request.destination_schema.name,
-        )
-        _audit(
-            connection,
-            scope,
-            project_id,
-            action="ADVISORY_ANALYSIS_RECORDED",
-            entity_type="WORKFLOW_RUN",
-            entity_id=run.id,
-            correlation_id=correlation_id,
-            metadata={
-                "workflow_id": result.workflow_id,
-                "status": result.status,
-                "route_name": result.route.route_name,
-                "mapping_count": len(result.mappings),
-                "llm_used": result.llm_trace.llm_used,
-                "llm_status": result.llm_trace.status,
-                "result_sha256": run.result_sha256,
-            },
-        )
+    try:
+        with connection.transaction():
+            _lock_active_project(connection, scope, project_id)
+            run = WorkflowRepository(connection).create_run(
+                scope,
+                project_id,
+                result,
+                source_schema_name=request.source_schema.name,
+                destination_schema_name=request.destination_schema.name,
+            )
+            _audit(
+                connection,
+                scope,
+                project_id,
+                action="ADVISORY_ANALYSIS_RECORDED",
+                entity_type="WORKFLOW_RUN",
+                entity_id=run.id,
+                correlation_id=correlation_id,
+                metadata={
+                    "workflow_id": result.workflow_id,
+                    "status": result.status,
+                    "route_name": result.route.route_name,
+                    "mapping_count": len(result.mappings),
+                    "llm_used": result.llm_trace.llm_used,
+                    "llm_status": result.llm_trace.status,
+                    "result_sha256": run.result_sha256,
+                },
+            )
+    except ApiError as exc:
+        if exc.code == "PROJECT_ARCHIVED":
+            _audit_denied_after_rollback(
+                connection,
+                scope,
+                project_id,
+                attempted_action="ANALYSIS_CREATE",
+                reason_code="PROJECT_ARCHIVED",
+                correlation_id=correlation_id,
+            )
+        raise
     return result
 
 
@@ -156,25 +222,42 @@ def create_mapping_draft(
         correlation_id=correlation_id,
     )
     repository = WorkflowRepository(connection)
-    run = repository.get_run(scope, project_id, workflow_id)
-    if run is None:
-        raise ApiError(404, "WORKFLOW_RUN_NOT_FOUND", "Workflow run was not found.")
-    with connection.transaction():
-        draft = repository.create_draft(scope, project_id, run)
-        _audit(
-            connection,
-            scope,
-            project_id,
-            action="MAPPING_DRAFT_CREATED",
-            entity_type="MAPPING_DRAFT",
-            entity_id=draft.id,
-            correlation_id=correlation_id,
-            metadata={
-                "workflow_id": workflow_id,
-                "artifact_sha256": draft.artifact_sha256,
-                "status": draft.status,
-            },
-        )
+    try:
+        with connection.transaction():
+            _lock_active_project(connection, scope, project_id)
+            run = repository.get_run(scope, project_id, workflow_id)
+            if run is None:
+                raise ApiError(
+                    404,
+                    "WORKFLOW_RUN_NOT_FOUND",
+                    "Workflow run was not found.",
+                )
+            draft = repository.create_draft(scope, project_id, run)
+            _audit(
+                connection,
+                scope,
+                project_id,
+                action="MAPPING_DRAFT_CREATED",
+                entity_type="MAPPING_DRAFT",
+                entity_id=draft.id,
+                correlation_id=correlation_id,
+                metadata={
+                    "workflow_id": workflow_id,
+                    "artifact_sha256": draft.artifact_sha256,
+                    "status": draft.status,
+                },
+            )
+    except ApiError as exc:
+        if exc.code == "PROJECT_ARCHIVED":
+            _audit_denied_after_rollback(
+                connection,
+                scope,
+                project_id,
+                attempted_action="MAPPING_DRAFT_CREATE",
+                reason_code="PROJECT_ARCHIVED",
+                correlation_id=correlation_id,
+            )
+        raise
     return draft
 
 
@@ -231,9 +314,10 @@ def decide_mapping_draft(
     *,
     decision: str,
     reason: str,
+    artifact_sha256: str,
     correlation_id: str | None = None,
 ):
-    """Reviewer decision with explicit independence and archive checks."""
+    """Reviewer decision bound to the exact draft artifact and active project."""
     require_project_access(
         connection,
         scope,
@@ -244,10 +328,10 @@ def decide_mapping_draft(
         correlation_id=correlation_id,
     )
     repository = WorkflowRepository(connection)
-    denied: ApiError | None = None
     denied_reason: str | None = None
     try:
         with connection.transaction():
+            _lock_active_project(connection, scope, project_id)
             draft = repository.get_draft(
                 scope,
                 project_id,
@@ -262,20 +346,25 @@ def decide_mapping_draft(
                 )
             if draft.author_user_id == scope.user_id:
                 denied_reason = "SELF_APPROVAL_FORBIDDEN"
-                denied = ApiError(
+                raise ApiError(
                     403,
                     "SELF_APPROVAL_FORBIDDEN",
                     "A reviewer cannot decide on their own mapping draft.",
                 )
-                raise denied
             if draft.status != "DRAFT":
                 denied_reason = "MAPPING_ALREADY_DECIDED"
-                denied = ApiError(
+                raise ApiError(
                     409,
                     "MAPPING_ALREADY_DECIDED",
                     "The mapping draft already has a final decision.",
                 )
-                raise denied
+            if draft.artifact_sha256 != artifact_sha256:
+                denied_reason = "STALE_MAPPING_ARTIFACT"
+                raise ApiError(
+                    409,
+                    "STALE_MAPPING_ARTIFACT",
+                    "The approval must reference the current mapping artifact digest.",
+                )
 
             approval = repository.create_approval(
                 scope,
@@ -312,8 +401,10 @@ def decide_mapping_draft(
                 },
             )
             return approval
-    except ApiError:
-        if denied is not None and denied_reason is not None:
+    except ApiError as exc:
+        if denied_reason is None and exc.code == "PROJECT_ARCHIVED":
+            denied_reason = "PROJECT_ARCHIVED"
+        if denied_reason is not None:
             record_audit_event(
                 connection,
                 tenant_id=scope.tenant_id,
@@ -402,10 +493,16 @@ def archive_project(
     scope: ScopeContext,
     project_id: UUID,
     *,
-    reason: str | None = None,
+    reason: str,
     correlation_id: str | None = None,
 ) -> Project:
-    """Archive requires an explicit ADMIN project assignment."""
+    """Archive requires an explicit ADMIN project assignment and a reason."""
+    if not reason.strip():
+        raise ApiError(
+            422,
+            "LIFECYCLE_REASON_REQUIRED",
+            "A lifecycle reason is required.",
+        )
     require_project_access(
         connection,
         scope,
@@ -469,10 +566,16 @@ def reopen_project(
     scope: ScopeContext,
     project_id: UUID,
     *,
-    reason: str | None = None,
+    reason: str,
     correlation_id: str | None = None,
 ) -> Project:
-    """Reopen requires an explicit ADMIN project assignment."""
+    """Reopen requires an explicit ADMIN project assignment and a reason."""
+    if not reason.strip():
+        raise ApiError(
+            422,
+            "LIFECYCLE_REASON_REQUIRED",
+            "A lifecycle reason is required.",
+        )
     require_project_access(
         connection,
         scope,

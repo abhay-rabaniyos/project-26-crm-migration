@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.data.scenarios import SCENARIOS
 from app.main import app
 from app.models.schemas import MigrationRequest, MigrationResult
 from app.services.advisory import run_advisory_analysis
@@ -86,6 +87,50 @@ def test_project_scoped_advisory_replays_p00_fixtures_with_same_decisions(
         assert actual["llm_trace"]["fallback_used"] is True
         assert actual["llm_trace"]["status"] == "not_configured"
         assert len(actual["agent_sequence"]) == 5
+
+
+def test_project_scoped_advisory_reconciles_p00_seed_scenarios(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    runs_document = json.loads(P00_RUNS_PATH.read_text(encoding="utf-8"))
+    expected_by_id = {
+        run["case"].split(":", 1)[1]: run
+        for run in runs_document["runs"]
+        if run["case"].startswith("seed:")
+    }
+    assert len(expected_by_id) == 3
+
+    for scenario in SCENARIOS:
+        request = scenario.request.model_dump(mode="json")
+        baseline = run_advisory_analysis(
+            MigrationRequest.model_validate(request),
+            record_legacy_audit=False,
+        ).model_dump(mode="json")
+        response = client.post(
+            f"/api/v1/projects/{ALPHA_PROJECT}/analyses",
+            headers={HEADER: ALPHA_ANALYST},
+            json=request,
+        )
+        assert response.status_code == 201, scenario.id
+        actual = response.json()
+        _assert_compatible(actual, baseline)
+
+        accepted = expected_by_id[scenario.id]
+        assert actual["status"] == accepted["status"]
+        assert actual["route"]["route_name"] == accepted["route"]
+        assert actual["agent_sequence"] == accepted["agent_sequence"]
+        assert actual["graph_trace"] == accepted["graph_trace"]
+        assert actual["triggered_rules"] == accepted["triggered_rules"]
+        assert actual["score"] == accepted["score"]
+        assert actual["summary"] == accepted["summary"]
+        assert actual["validation"]["required_coverage"] == accepted["required_coverage"]
+        assert (
+            actual["validation"]["relationship_conflicts"]
+            == accepted["relationship_conflicts"]
+        )
+        assert actual["llm_trace"]["fallback_used"] is True
+        assert actual["llm_trace"]["status"] == "not_configured"
 
 
 def test_legacy_synthetic_demo_entry_point_keeps_response_shape_and_audit(

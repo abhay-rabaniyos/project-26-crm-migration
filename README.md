@@ -1,28 +1,29 @@
-# CRM Data Migration Mapping Intelligence
+# Project 26 — Enterprise Data Migration and Transformation Intelligence Platform
 
-An advisory CRM schema-mapping workspace for migration analysts, data engineers, and CRM implementation leads. It analyzes source and destination schemas, recommends field mappings and transformations, identifies unsafe or unresolved items, and exposes the evidence behind each result.
+Project 26 is the current application built on the accepted AA008 CRM mapping intelligence baseline. It adds a PostgreSQL foundation with tenant and project scope, explicit membership and project grants, reviewer independence, governed project lifecycle, persistent workflow evidence, append-only project audit history, and a role-first project workspace.
 
-The application provides advisory source-to-target schema mapping, validation, and explainable recommendations. It does not write CRM records or execute migrations.
+The application is advisory. It recommends and explains CRM schema mappings. It does not write CRM records or execute a migration.
 
-## Product overview
+## Repository and evidence linkage
 
-Different CRM schemas often disagree on field names, types, required fields, defaults, samples, and relationship metadata. The application turns those inputs into a structured recommendation:
+| Item | Reference |
+| --- | --- |
+| Public application repository | https://github.com/abhay-rabaniyos/project-26-crm-migration |
+| Public review and evidence repository | https://github.com/abhay-rabaniyos/project-26-review-evidence |
+| Accepted AA008 baseline | `6a70681e9390c8b7a0c9784db7b9ed798716dcb5` |
+| P01 starting revision | `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` |
+| P00 baseline report | `docs/phase-evidence/P00/P00_BASELINE_REPORT.md` |
+| P01 completion report | `docs/phase-evidence/P01/P01_COMPLETION_REPORT.md` |
+| Validation results | `docs/phase-evidence/P01/validation/P01_COMPLETION_VALIDATION_RESULTS.csv` |
+| Gap register | `docs/gap-analysis/GAP_REGISTER.csv` |
+| Owner questions | `docs/Customer_Validation_Queue/P01_Business_Questions.md` |
+| Database setup | `docs/DATABASE_SETUP.md` |
 
-- `DIRECT_MAP`
-- `TRANSFORM`
-- `DEFAULT`
-- `UNMAPPED`
-- `REVIEW`
+The organization Project 26 repository remains the place for phase instructions, discussions, authorization, review submissions and acceptance decisions.
 
-The result also includes confidence, required-field coverage, validation findings, transformation previews, an explanation, and an audit reference.
+## Inherited AA008 provenance
 
-**Primary users**
-
-- Migration analysts
-- Data engineers
-- CRM implementation leads
-
-**Implemented workflow**
+The accepted AA008 five-agent workflow is preserved. The original domain-agent rules, mapping authority, validation and controlled LLM boundaries remain unchanged:
 
 ```text
 Schema JSON and optional samples/aliases
@@ -34,189 +35,240 @@ Schema JSON and optional samples/aliases
   -> Migration Decision
   -> deterministic route
   -> controlled LLM presentation
-  -> explanation and audit
-  -> business UI
+  -> explanation and evidence
 ```
 
-## Architecture summary
-
-The backend exposes a FastAPI API and compiles a LangGraph `StateGraph`. The graph preserves the existing five domain-agent responsibilities while adding typed shared state, an execution trace, conditional routing, and final explanation/audit assembly.
-
-| Component | Implemented responsibility |
-|---|---|
-| Schema Analyzer Agent | Profiles tables, fields, types, constraints, relationships, and supplied source samples. |
-| Field Mapping Agent | Applies normalized exact-name and configured alias matching, compatible-type checks, defaults, and ambiguity detection. |
-| Transformation Agent | Plans supported casts, parsing, defaults, and sample-evidenced whitespace normalization. |
-| Validation Agent | Checks required-target coverage, sample conversion outcomes, and destination relationship preservation. |
-| Migration Decision Agent | Applies deterministic precedence and returns `READY`, `REVIEW_REQUIRED`, or `BLOCKED` with average mapping confidence. |
-| LangGraph | Carries run-scoped state and routes each decision to one of three explicit branches. |
-| Controlled LLM | Summarizes supplied deterministic evidence only; it cannot change mappings, status, route, or validation. |
-| Explanation/Audit | Returns agent evidence, triggered rules, graph trace, route evidence, LLM trace, and an audit reference. |
-
-### Deterministic rules
+The inherited deterministic rules and routes remain in force:
 
 - Exact normalized field name plus compatible type -> `DIRECT_MAP`.
 - Configured alias plus compatible type -> `DIRECT_MAP`.
-- A supported declared-type conversion -> `TRANSFORM`.
-- No source match but a target default -> `DEFAULT`.
-- No source match for an optional target -> `UNMAPPED`.
-- Multiple source candidates or an unsafe type match -> `REVIEW`.
+- Supported declared-type conversion -> `TRANSFORM`.
+- No source match plus target default -> `DEFAULT`.
+- Optional target without a source -> `UNMAPPED`.
+- Ambiguous or unsafe mapping -> `REVIEW`.
 - Unresolved required target or failed required conversion -> `BLOCKED`.
-- Unpreserved relationship or failed optional conversion -> `REVIEW_REQUIRED`.
+- Decisions route to `READY_CONTINUE`, `HUMAN_REVIEW` or `REQUIRED_FIELD_RESOLUTION`.
+- The controlled LLM summarizes deterministic evidence and never changes status, mappings, route or validation.
 
-The same input and configured rules produce the same deterministic decision.
+The legacy AA008 demo UI and anonymous demo endpoints remain available only in local development when `APP_ENV=development` and `APP_MODE=synthetic_demo`. Enterprise project evidence never uses the legacy in-memory `AUDIT_LOG`.
 
-### Conditional routes
+The original AA008 cloud deployment is provenance only. It is not a validated deployment of the current Project 26 application.
 
-| Decision | LangGraph route | Outcome |
-|---|---|---|
-| `READY` | `READY_CONTINUE` | Proceed with the advisory recommendation after transformation review. |
-| `REVIEW_REQUIRED` | `HUMAN_REVIEW` | Keep the result advisory and require human review. |
-| `BLOCKED` | `REQUIRED_FIELD_RESOLUTION` | Resolve required-field or conversion failures before use. |
+## Current architecture
 
-The graph then runs the controlled LLM node and the explanation/audit node for every route.
+| Area | Implementation |
+| --- | --- |
+| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0003` and a SHA-256 checksum ledger. |
+| Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 and the accepted LangGraph advisory workflow. |
+| Frontend | React, TypeScript and Vite. Includes the P01 project workspace and the separate legacy AA008 demo view. |
+| Identity | Development-only synthetic identity header `X-Synthetic-User-Subject`. Production authentication is not implemented. |
+| Tenant scope | Every scoped query applies the resolved `tenant_id`. Project resources also apply `project_id`. |
+| Authorization | Explicit `project_grants` row required for every project action. ADMIN does not bypass assignment. |
+| Reviewer independence | ANALYST creates drafts. REVIEWER decides drafts with a different user identity. Self-approval and duplicate decisions are denied. |
+| Lifecycle | ADMIN with ADMIN project grant archives and reopens projects with a required reason. Archived projects block new work and keep evidence readable. |
+| Persistent evidence | `workflow_runs`, `mapping_drafts`, `approvals` and `audit_events` are stored in PostgreSQL. |
+| Audit | Project-scoped append-only PostgreSQL audit history. Secret values are redacted. Legacy global audit stays separate. |
+| P01 workspace | Project list and selection, scoped summary, role-aware navigation, analysis and draft actions, reviewer decisions, lifecycle actions, project creation, audit history and explicit denied states. |
 
-### Controlled LLM and fallback
+### Database schema summary
 
-The LLM receives only status, confidence, required coverage, relationship conflicts, route, mapping counts, and validation issue codes. Its structured response is validated before use. Missing configuration, provider timeout/error, malformed JSON, invalid structure, or output-length violations produce a deterministic template explanation with an explicit fallback trace.
+Migration `0001_tenant_membership_project_foundation.sql` creates `tenants`, `users`, `memberships`, `projects`, `project_grants` and the migration ledger.
 
-## Implemented features
+Migration `0002_project_workflow_approval_audit.sql` adds archive fields and constraints, plus `workflow_runs`, `mapping_drafts`, `approvals` and append-only `audit_events`.
 
-- Business-facing dashboard, new-case flow, recommendation view, recent cases, and Advanced & Audit view.
-- Seeded scenarios plus JSON upload/editor for source schema, destination schema, sample rows, and aliases.
-- Field-level mapping status, confidence, evidence, transformations, and sample previews.
-- Required-field, conversion, and relationship validation.
-- Five structured agent outputs with inputs, responsibilities, context updates, and artifacts.
-- LangGraph execution trace and three deterministic conditional routes.
-- Controlled LLM presentation with traceable fallback behavior.
-- In-memory audit records and browser-local recent-case/review state.
-- Dockerized frontend and backend.
+Migration `0003_authorization_integrity_guards.sql` adds:
 
-## Example scenarios
+- Identity consistency foreign keys for draft authors, approvers and audit actors.
+- Approval binding to the exact draft artifact digest and author.
+- Immutable workflow runs, approvals and finalized drafts.
+- Terminal draft state guards.
+- Database guards that reject new work when the owning project is archived.
 
-Use the UI's scenario selector or upload the listed JSON file.
+After all three migrations, PostgreSQL has 10 public tables, 77 constraints and 7 application triggers.
 
-1. **Direct mapping — `ui_test_samples/01_direct_mapping.json`**
-   - Result: `READY`
-   - Route: `READY_CONTINUE`
-   - Shows six direct mappings, 100% required-field coverage, and preserved relationships.
+## PostgreSQL setup and migrations
 
-2. **Relationship review — `ui_test_samples/04_review_required_relationship.json`**
-   - Result: `REVIEW_REQUIRED`
-   - Route: `HUMAN_REVIEW`
-   - Shows alias mappings with an unverified destination relationship.
+1. Copy `.env.example` to `.env` and set a local-only password. `.env` is gitignored and must never be committed.
+2. Start PostgreSQL:
 
-3. **Required conversion failure — `ui_test_samples/06_required_conversion_failure_blocked.json`**
-   - Result: `BLOCKED`
-   - Route: `REQUIRED_FIELD_RESOLUTION`
-   - Shows why invalid sample data for a required target prevents progression.
+   ```bash
+   docker compose up -d postgres
+   docker compose ps
+   ```
 
-For a transformation example, also use `ui_test_samples/02_aliases_and_transforms.json`.
+3. Apply migrations from `backend/`:
 
-## Example workflow walkthrough
+   ```bash
+   cd backend
+   ../.venv/Scripts/python.exe -m app.db.migrate
+   ```
 
-1. **Problem — 15s:** Explain that CRM migrations need consistent, explainable mapping decisions across mismatched schemas.
-2. **Input — 20s:** Open a scenario or upload `01_direct_mapping.json`; show source, destination, samples, and aliases.
-3. **Workflow — 20s:** Open Advanced & Audit and show the five agents and graph trace.
-4. **Recommendation — 20s:** Return to the recommendation and show status, confidence, required coverage, and field mappings.
-5. **Evidence — 20s:** Expand a field and show matching evidence plus any transformation preview.
-6. **Alternate route — 25s:** Run `04_review_required_relationship.json` or `06_required_conversion_failure_blocked.json` and explain the selected conditional branch.
-7. **Controlled LLM — 20s:** Show the LLM trace and explain that it summarizes deterministic evidence; with no API key or provider failure, the app uses deterministic fallback.
-8. **Business value — 15s:** Close with faster review, explicit risk visibility, and auditable recommendations without claiming autonomous migration authority.
+   A clean database applies `0001`, `0002` and `0003`. Repeating the command skips all applied migrations. A changed checksum or a missing applied migration fails closed.
 
-## Technology stack
+4. Optional local synthetic fixtures:
 
-- **Frontend:** React, TypeScript, Vite
-- **Backend:** Python, FastAPI, Pydantic
-- **Orchestration:** LangGraph
-- **LLM integration:** Configurable OpenAI-compatible chat-completions endpoint
-- **Testing:** Pytest, FastAPI TestClient
-- **Deployment:** Docker, Docker Compose, Vercel, Render
+   ```bash
+   docker compose exec -T postgres psql -U p26 -d p26 < backend/fixtures/w01_development_fixtures.sql
+   ```
 
-## Run locally
+5. Run backend:
+
+   ```bash
+   docker compose up -d --build backend
+   ```
+
+   Compose applies migrations before starting Uvicorn.
+
+## Development-only identity configuration
+
+Defaults fail closed. Unset `APP_ENV` behaves as `production`; unset `APP_MODE` behaves as `enterprise`.
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_ENV` | `development` enables local-only capabilities. `production`, `staging` and `test` reject synthetic identity. |
+| `APP_MODE` | `enterprise` keeps legacy anonymous AA008 endpoints disabled. `synthetic_demo` enables them only with `APP_ENV=development`. |
+| `DEV_SYNTHETIC_IDENTITY_ENABLED` | Must be `true` for the synthetic header in development. |
+| `DATABASE_URL` | PostgreSQL connection string. Scoped API returns `503 DATABASE_NOT_CONFIGURED` if missing. |
+| `CRM_ALLOWED_ORIGINS` | Browser origins allowed by CORS. |
+| `LLM_*` | Optional inherited controlled LLM settings. Without a key, deterministic fallback is used. |
+
+The header `X-Synthetic-User-Subject` selects a seeded synthetic user. It is a development fixture mechanism, not production authentication.
+
+Synthetic fixture identities include:
+
+| Subject | Role and scope |
+| --- | --- |
+| `dev.analyst.alpha` | ANALYST in Tenant Alpha; ANALYST grant on Alpha project 001. |
+| `dev.reviewer.alpha` | REVIEWER in Tenant Alpha; REVIEWER grants on Alpha projects 001 and 002. |
+| `dev.admin.alpha` | ADMIN in Tenant Alpha; ADMIN grant on Alpha project 001. |
+| `dev.admin.unassigned.alpha` | ADMIN in Tenant Alpha with no project grant. Denied by default. |
+| `dev.operator.alpha` | OPERATOR in Tenant Alpha; OPERATOR grant on Alpha project 001. |
+| `dev.analyst.beta` | ANALYST in Tenant Beta; own Beta project with the same `crm-migration-001` external ID. |
+| `dev.multi.tenant` | Active memberships in two tenants; fails closed with `TENANT_SELECTION_REQUIRED`. |
+| `dev.disabled.alpha` | Disabled membership; denied. |
+
+## Roles, grants and lifecycle
+
+Every project action resolves the tenant-scoped project, active membership and explicit `project_grants` row.
+
+| Action | Membership role and project grant |
+| --- | --- |
+| Read summary, analyses, drafts and audit | Any explicit project grant |
+| Create advisory analysis and mapping draft | `ANALYST` membership and `ANALYST` grant on an active project |
+| Approve or reject a draft | `REVIEWER` membership and `REVIEWER` grant; user must differ from draft author; artifact SHA-256 must match |
+| Archive or reopen project | `ADMIN` membership and `ADMIN` grant with a required reason |
+| Project create | Existing approved endpoint allows an active tenant membership; the new project needs an explicit grant before workspace actions |
+
+Additional behavior:
+
+- Missing project grant returns `403 PROJECT_ASSIGNMENT_REQUIRED`. ADMIN does not bypass this rule.
+- Archived projects reject new analyses, drafts and reviewer decisions with `409 PROJECT_ARCHIVED`.
+- Approved/rejected drafts are final. Workflow evidence and approvals are immutable.
+- Cross-tenant project IDs return `404 PROJECT_NOT_FOUND` and do not disclose project data.
+- Project list is tenant-scoped. Summary, analyses, drafts and audit require an explicit grant.
+- Reviewers can approve another user's draft only with the exact artifact digest. A stale digest returns `409 STALE_MAPPING_ARTIFACT`.
+
+## Running the application locally
 
 ### Backend
 
-Requires Python 3.10+.
-
-```powershell
+```bash
 cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+../.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+For local frontend work, set `APP_ENV=development`, `APP_MODE=synthetic_demo` and `DEV_SYNTHETIC_IDENTITY_ENABLED=true` in `.env`. The project workspace uses `/api/v1` endpoints; the legacy demo uses `/api`, `/api/scenarios`, `/api/audit`.
 
 ### Frontend
 
-Requires Node.js and npm.
-
-```powershell
+```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. API documentation is available at `http://localhost:8000/docs`.
+Open `http://127.0.0.1:5173`. The default view is the P01 project workspace. Use the sidebar to switch synthetic development identities, select projects, run analyses, create drafts, review drafts as a different reviewer, archive/reopen as admin, view project audit, create a project, or open the separate legacy AA008 advisory demo.
 
-The LLM is optional. Copy `.env.example` to `.env` and set `LLM_API_KEY` to enable provider calls; otherwise the application runs in deterministic fallback mode.
-
-### Docker Compose
-
-```powershell
-docker compose build
-docker compose up -d
-docker compose ps
-```
-
-Frontend: `http://localhost:5173`
-Backend health: `http://localhost:8000/health`
-
-## Cloud deployment
-
-The current deployed endpoints are:
-
-- Frontend: <https://aa-008-crm-data-migration-mapping-i.vercel.app/>
-- Backend health: <https://aa008-crm-data-migration-mapping.onrender.com/health>
-- API docs: <https://aa008-crm-data-migration-mapping.onrender.com/docs>
-
-Both endpoints returned HTTP 200 during validation on 2026-12-15. Availability may change because the Render service can sleep or restart. Replace these URLs with your own deployment URLs when redeploying.
-
-The frontend uses `VITE_API_BASE_URL`; the backend uses `CRM_ALLOWED_ORIGINS`. LLM settings are server-side environment variables, and `LLM_API_KEY` must remain a secret.
-
-## Limitations
-
-- The application analyzes synthetic or user-supplied schemas; it has no live CRM connectors.
-- It does not execute a migration or write CRM records.
-- Audit records are kept in the backend process's memory, limited to the latest 100 runs, and are lost on restart.
-- Recent cases and review decisions are stored only in browser `localStorage`.
-- The LLM can be unavailable or return invalid output; deterministic fallback remains functional.
-- The application currently has no authentication, authorization, RBAC, durable database, encryption-at-rest, compliance certification, or enterprise security controls.
-- Supported transformations are intentionally limited to configured type conversions, defaults, and sample-evidenced whitespace normalization.
-- Mapping quality depends on schema metadata, aliases, samples, and the implemented deterministic rules.
-
-## Future improvements
-
-- Persist audit records and case history in a durable database.
-- Add authentication, role-based access, and tenant isolation.
-- Add governed connectors and a separately authorized migration execution phase.
-- Expand transformation and relationship rules with a reviewed rule registry.
-- Add broader datasets, regression tests, and measurable evaluation of mapping quality.
-- Add production observability, secret management, backup, and recovery controls.
+The frontend does not replace server authorization. Controls reflect the resolved role and grant, and backend checks remain authoritative.
 
 ## Validation
 
-```powershell
+Environment used for the P01 completion validation: Windows 11, Git Bash, Python 3.12.10, Node 20.20.0, npm 10.8.2, PostgreSQL 16.16, `postgres:16-alpine`, real local Compose database.
+
+### Backend tests
+
+```bash
+set -a
+source .env
+set +a
 cd backend
-python -m pytest -q
+P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q
 ```
 
-Current result: **33 passed**.
+Recorded result at the P01 completion tested revision: **95 passed**, 1 nonblocking Starlette/AnyIO deprecation warning.
 
-```powershell
+P00 regression files:
+
+```bash
+cd backend
+../.venv/Scripts/python.exe -m pytest -q tests/test_migration_workflow.py tests/test_llm_service.py
+```
+
+Recorded result: **33 passed**, 1 warning.
+
+### Frontend build
+
+```bash
 cd frontend
 npm run build
 ```
 
-Current result: **production build succeeded**.
+Recorded result: production build succeeded with TypeScript `tsc` and Vite 8.4.1.
 
+### Additional validation scripts
+
+```bash
+# Actual API process restart against real PostgreSQL
+set -a; source .env; set +a
+.venv/Scripts/python.exe docs/phase-evidence/P01/scripts/p01_restart_validation.py
+
+# Role-based browser walkthrough and API-UI parity
+# Requires playwright-core and a local Chrome executable.
+set -a; source .env; set +a
+PLAYWRIGHT_CORE="<path-to-playwright-core>" \
+  .venv/Scripts/python.exe docs/phase-evidence/P01/scripts/p01_ui_validation.py
+```
+
+Evidence logs, screenshots, validation CSV files, restart JSON, UI walkthrough JSON and Repomix coverage are published in the review evidence repository.
+
+## Validation summary for P01
+
+| Validation | Status | Summary |
+| --- | --- | --- |
+| V01-01 tenant/project isolation | PARTIAL | Tenant, project, list/read, direct-ID and mutation isolation validated. Worker isolation not run because no worker exists. Export endpoint not implemented; export remains deferred to P08 (IG-06). |
+| V01-02 authorization and reviewer independence | PASS | Explicit grants, ADMIN non-bypass, role separation, self-approval denial, stale artifact denial, concurrent approval protection, identity/membership constraints and immutable evidence validated. |
+| V01-03 lifecycle, persistence and workspace | PASS | Create/archive/reopen, required reasons, concurrency, archived-work denial, actual API process restart, project summary/audit and role-based workspace validated. |
+| V01-04 AA008 intelligence preservation | PASS | All 9 P00 baseline scenarios reconciled (3 seeded scenarios plus 6 sample fixtures), legacy compatibility preserved, scoped persistent evidence validated. |
+
+## Known limitations and deferred work
+
+- Production authentication, session management and identity provider are not implemented. `CQ-P01-01` remains open.
+- Multi-tenant user selection is not implemented. Users with multiple active tenant memberships fail closed. `CQ-P01-04` remains open.
+- A background worker does not exist. Worker isolation remains `GAP-P01-03` for the approved worker phase.
+- No export endpoint exists in P01. Export is tracked as inherited gap `IG-06` for P08.
+- No live CRM connectors and no migration execution.
+- Live controlled LLM provider calls are not required; deterministic fallback is validated. No production provider authorization is claimed.
+- Full independent Repomix content reproduction remains for reviewer verification.
+- Dependency ranges inherited from AA008 remain; only `psycopg[binary]==3.3.11` is exactly pinned. Inherited dependency guardrails remain in the gap register.
+- The role workspace is a minimum P01 functional shell, not a full application redesign.
+- Repository-root historical AA008 snapshots and `P001/` / `md_files/` local input folders are not part of the sanitized latest Repomix. Latest Repomix is published in the review evidence repository and under `docs/phase-evidence/P01/repomix/`.
+
+## Evidence boundaries
+
+- Enterprise project evidence is stored in PostgreSQL with tenant and project scope.
+- Audit history is append-only and rejects UPDATE and DELETE.
+- Secret-like values in audit metadata and free text are replaced with `[REDACTED]`.
+- Workflow runs, approvals and finalized drafts reject direct mutation.
+- Legacy `AUDIT_LOG` is process-local, limited and never used as enterprise evidence.
+- Local browser localStorage is used only by the legacy AA008 demo, not by the P01 project workspace.
+- Do not publish credentials, API keys, customer data, confidential documents or local `.env` files.

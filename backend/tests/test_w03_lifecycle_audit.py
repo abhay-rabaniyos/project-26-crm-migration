@@ -45,7 +45,11 @@ def _approved_draft(database_url):
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft.json()['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "APPROVED", "reason": "Approved evidence"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Approved evidence",
+            "artifact_sha256": draft.json()["artifact_sha256"],
+        },
     )
     assert approval.status_code == 201
     return analysis.json(), draft.json(), approval.json()
@@ -244,7 +248,11 @@ def test_archive_blocks_reviewer_decision(monkeypatch, seeded_database_url):
     denied = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "APPROVED", "reason": "Late approval"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Late approval",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
     assert denied.status_code == 409
     assert denied.json()["error"]["code"] == "PROJECT_ARCHIVED"
@@ -324,6 +332,7 @@ def test_audit_redacts_secret_values_and_is_tenant_scoped(
         json={
             "decision": "APPROVED",
             "reason": "Approved; password=topsecret123 token: tok_abcdef123456",
+            "artifact_sha256": draft["artifact_sha256"],
         },
     )
     assert approval.status_code == 201

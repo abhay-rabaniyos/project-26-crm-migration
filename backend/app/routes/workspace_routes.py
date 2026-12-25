@@ -10,8 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.config import Settings
 from app.db.connection import open_connection
 from app.dependencies import require_project_scope
+from app.data.scenarios import SCENARIOS
 from app.errors import ApiError
-from app.models.schemas import MigrationRequest, MigrationResult
+from app.models.schemas import DemoScenario, MigrationRequest, MigrationResult
 from app.repositories.projects import Project
 from app.routes.project_routes import ProjectResponse
 from app.scope.context import ScopeContext
@@ -42,6 +43,11 @@ class ApprovalRequest(BaseModel):
 
     decision: Literal["APPROVED", "REJECTED"]
     reason: str = Field(min_length=1, max_length=500)
+    artifact_sha256: str = Field(
+        min_length=64,
+        max_length=64,
+        pattern=r"^[0-9a-f]{64}$",
+    )
 
     @field_validator("reason")
     @classmethod
@@ -52,14 +58,12 @@ class ApprovalRequest(BaseModel):
 class ProjectLifecycleRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    reason: str | None = Field(default=None, max_length=500)
+    reason: str = Field(min_length=1, max_length=500)
 
     @field_validator("reason")
     @classmethod
-    def validate_reason(cls, value: str | None) -> str | None:
-        if value is not None:
-            return _reject_control_characters(value)
-        return value
+    def validate_reason(cls, value: str) -> str:
+        return _reject_control_characters(value)
 
 
 class MappingDraftResponse(BaseModel):
@@ -177,6 +181,14 @@ def _connection(settings: Settings) -> psycopg.Connection:
 
 def _correlation_id(request: Request) -> str | None:
     return getattr(request.state, "correlation_id", None)
+
+
+@router.get("/scenarios", response_model=list[DemoScenario])
+def list_scoped_scenarios(
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> list[DemoScenario]:
+    """Sample schema inputs for authorized project-scoped analysis runs."""
+    return SCENARIOS
 
 
 @router.post(
@@ -356,6 +368,7 @@ def decide_mapping_draft(
             draft_id,
             decision=payload.decision,
             reason=payload.reason,
+            artifact_sha256=payload.artifact_sha256,
             correlation_id=_correlation_id(request),
         )
     return ApprovalResponse.from_approval(approval)
@@ -432,7 +445,7 @@ def get_project_summary(
 def archive_project(
     project_id: UUID,
     request: Request,
-    payload: ProjectLifecycleRequest | None = None,
+    payload: ProjectLifecycleRequest,
     context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
 ) -> ProjectResponse:
     scope, settings = context
@@ -441,7 +454,7 @@ def archive_project(
             connection,
             scope,
             project_id,
-            reason=payload.reason if payload else None,
+            reason=payload.reason,
             correlation_id=_correlation_id(request),
         )
     return ProjectResponse.from_project(project)
@@ -454,7 +467,7 @@ def archive_project(
 def reopen_project(
     project_id: UUID,
     request: Request,
-    payload: ProjectLifecycleRequest | None = None,
+    payload: ProjectLifecycleRequest,
     context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
 ) -> ProjectResponse:
     scope, settings = context
@@ -463,7 +476,7 @@ def reopen_project(
             connection,
             scope,
             project_id,
-            reason=payload.reason if payload else None,
+            reason=payload.reason,
             correlation_id=_correlation_id(request),
         )
     return ProjectResponse.from_project(project)

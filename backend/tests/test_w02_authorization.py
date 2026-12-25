@@ -65,7 +65,11 @@ def test_analyst_can_draft_but_cannot_approve(monkeypatch, seeded_database_url):
     denied = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_body['id']}/approvals",
         headers={HEADER: ALPHA_ANALYST},
-        json={"decision": "APPROVED", "reason": "Self decision attempt"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Self decision attempt",
+            "artifact_sha256": draft_body["artifact_sha256"],
+        },
     )
     assert denied.status_code == 403
     assert denied.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
@@ -90,7 +94,11 @@ def test_reviewer_can_approve_another_users_mapping_draft(
     approved = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "APPROVED", "reason": "Evidence checked"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Evidence checked",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
 
     assert approved.status_code == 201
@@ -111,7 +119,11 @@ def test_reviewer_can_approve_another_users_mapping_draft(
     second_decision = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "REJECTED", "reason": "Too late"},
+        json={
+            "decision": "REJECTED",
+            "reason": "Too late",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
     assert second_decision.status_code == 409
     assert second_decision.json()["error"]["code"] == "MAPPING_ALREADY_DECIDED"
@@ -159,7 +171,11 @@ def test_reviewer_cannot_approve_own_draft(monkeypatch, seeded_database_url):
     denied = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "APPROVED", "reason": "Own draft"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Own draft",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
     assert denied.status_code == 403
     assert denied.json()["error"]["code"] == "SELF_APPROVAL_FORBIDDEN"
@@ -208,7 +224,11 @@ def test_operator_cannot_approve_any_run_including_own(monkeypatch, seeded_datab
     denied = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_id}/approvals",
         headers={HEADER: ALPHA_OPERATOR},
-        json={"decision": "APPROVED", "reason": "Operator self approval"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Operator self approval",
+            "artifact_sha256": "a" * 64,
+        },
     )
     assert denied.status_code == 403
     assert denied.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
@@ -245,7 +265,11 @@ def test_admin_cannot_bypass_project_assignment_or_approve(monkeypatch, seeded_d
     admin_approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_ADMIN},
-        json={"decision": "APPROVED", "reason": "Admin bypass attempt"},
+        json={
+            "decision": "APPROVED",
+            "reason": "Admin bypass attempt",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
     assert admin_approval.status_code == 403
     assert admin_approval.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
@@ -295,14 +319,22 @@ def test_reviewer_rejection_requires_reason_and_is_final(monkeypatch, seeded_dat
     missing_reason = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "REJECTED", "reason": "   "},
+        json={
+            "decision": "REJECTED",
+            "reason": "   ",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
     assert missing_reason.status_code == 422
 
     rejected = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"decision": "REJECTED", "reason": "Unresolved mapping evidence"},
+        json={
+            "decision": "REJECTED",
+            "reason": "Unresolved mapping evidence",
+            "artifact_sha256": draft["artifact_sha256"],
+        },
     )
     assert rejected.status_code == 201
     assert rejected.json()["decision"] == "REJECTED"

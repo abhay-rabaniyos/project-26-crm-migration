@@ -21,8 +21,9 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
     assert [row["version"] for row in first] == [
         "0001_tenant_membership_project_foundation",
         "0002_project_workflow_approval_audit",
+        "0003_authorization_integrity_guards",
     ]
-    assert [row["status"] for row in first] == ["applied", "applied"]
+    assert [row["status"] for row in first] == ["applied", "applied", "applied"]
     assert all(row["checksum"] for row in first)
 
     with psycopg.connect(url) as connection:
@@ -70,12 +71,35 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "mapping_drafts_project_fk",
         "approvals_independent_reviewer_check",
         "approvals_draft_fk",
+        "approvals_draft_binding_fk",
+        "approvals_approver_identity_fk",
         "audit_events_project_fk",
+        "audit_events_actor_identity_fk",
+        "mapping_drafts_author_identity_fk",
+        "mapping_drafts_artifact_binding_key",
+        "memberships_tenant_id_id_user_key",
     ):
         assert constraint in constraints
 
+    with psycopg.connect(url) as connection:
+        triggers = {
+            row[0]
+            for row in connection.execute(
+                "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal"
+            ).fetchall()
+        }
+    assert {
+        "audit_events_no_update_delete",
+        "workflow_runs_immutable",
+        "approvals_immutable",
+        "mapping_drafts_guard_mutation",
+        "workflow_runs_require_active_project",
+        "mapping_drafts_require_active_project",
+        "approvals_require_active_project",
+    } <= triggers
+
     second = apply_migrations(url)
-    assert [row["status"] for row in second] == ["skipped", "skipped"]
+    assert [row["status"] for row in second] == ["skipped", "skipped", "skipped"]
 
 
 def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_path):
@@ -95,7 +119,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 2
+    assert count == 3
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):
