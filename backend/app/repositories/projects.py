@@ -18,7 +18,10 @@ PROJECT_COLUMNS = """
     version,
     created_by_membership_id,
     created_at,
-    updated_at
+    updated_at,
+    archived_at,
+    archived_by_membership_id,
+    archive_reason
 """
 
 
@@ -33,6 +36,9 @@ class Project:
     created_by_membership_id: UUID | None
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None = None
+    archived_by_membership_id: UUID | None = None
+    archive_reason: str | None = None
 
     @classmethod
     def from_row(cls, row: dict) -> "Project":
@@ -46,6 +52,9 @@ class Project:
             created_by_membership_id=row["created_by_membership_id"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
+            archived_at=row.get("archived_at"),
+            archived_by_membership_id=row.get("archived_by_membership_id"),
+            archive_reason=row.get("archive_reason"),
         )
 
 

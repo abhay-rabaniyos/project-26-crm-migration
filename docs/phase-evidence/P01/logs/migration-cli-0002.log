@@ -1,0 +1,15 @@
+Command: python -m app.db.migrate (clean database with real PostgreSQL 16)
+APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+APPLIED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf
+migrations complete: 2 file(s)
+EXIT=0
+
+Command: python -m app.db.migrate (repeat on same database)
+SKIPPED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+SKIPPED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf
+migrations complete: 2 file(s)
+EXIT=0
+
+Command: table and constraint count check
+tables=10 constraints=71
+EXIT=0

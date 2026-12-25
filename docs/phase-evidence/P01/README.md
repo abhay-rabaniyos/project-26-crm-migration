@@ -8,6 +8,10 @@ pending. A follow-up docs commit records the push and adds no runtime changes.
 | Path | Content |
 | --- | --- |
 | `P01_W01_REPORT.md` | Full W01 report: authorization, changed files, schema, commands, results, limits, handoff |
+| `P01_W02_W04_REPORT.md` | W02–W04 backend report: grants, reviewer independence, lifecycle, durable audit, advisory compatibility and limits |
+| `validation/P01_W02_W04_VALIDATION_RESULTS.csv` | Row-level W02–W04 checks; V01-02..04 PASS, V01-01 PARTIAL for worker bypass |
+| `logs/pytest-p01-w02-w04-full.log` | Full backend suite with real PostgreSQL: 81 passed, exit 0 |
+| `logs/migration-cli-0002.log` | Clean apply and repeat skip for migrations 0001 and 0002; 10 tables, 71 constraints |
 | `P01_W01_GITHUB_COMMENT.md` | Short evidence text suitable for a GitHub progress comment (post on the Project 26 repository) |
 | `P01_REVIEW_RESPONSE.md` | Response to owner review comments: repository references, tested-source reconciliation, Repomix checksum and coverage, evidence references |
 | `repomix/repomix-output.xml` | Fresh sanitized Repomix of tested commit `2ba9cbb`, SHA-256 `1a5584ac4bc0e800491700d54a868b265e53b4c70bb5ed3271a9954367c053ff` (64 files included of 135 tracked) |

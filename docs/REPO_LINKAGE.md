@@ -50,3 +50,23 @@ Fields are marked PENDING or NOT_SUPPLIED where owner input was not supplied.
 | W01 progress comment | `docs/phase-evidence/P01/P01_W01_GITHUB_COMMENT.md` |
 | Database setup | `docs/DATABASE_SETUP.md` |
 | Customer questions | `docs/Customer_Validation_Queue/P01_Business_Questions.md` |
+
+## Repository linkage — P01-W02..W04 (backend only)
+
+Prepared 2026-12-25. Backend implementation for the remaining P01 work items;
+no frontend change. Commit/push status is recorded in git history and the handoff
+message.
+
+| Linkage field | Value |
+| --- | --- |
+| Scope | P01-W02 (R01-02), P01-W03 (R01-03), P01-W04 (R01-04) backend only |
+| Starting revision | `8aef23eab4752d1199a297007191b1e6e9bbaef7` |
+| Target repository | `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform` (`fde` remote) |
+| Migration | `backend/app/db/migrations/0002_project_workflow_approval_audit.sql` |
+| Full suite | `docs/phase-evidence/P01/logs/pytest-p01-w02-w04-full.log` — 81 passed, real PostgreSQL, exit 0 |
+| Migration log | `docs/phase-evidence/P01/logs/migration-cli-0002.log` — both migrations applied then skipped, exit 0 |
+| Validation results | `docs/phase-evidence/P01/validation/P01_W02_W04_VALIDATION_RESULTS.csv` |
+| Report | `docs/phase-evidence/P01/P01_W02_W04_REPORT.md` |
+| Database setup | `docs/DATABASE_SETUP.md` |
+| Repository accessibility | Still PRIVATE; owner action pending |
+| Owner / reviewer | **PENDING** owner review and approval |

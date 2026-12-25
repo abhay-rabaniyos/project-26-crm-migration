@@ -3,13 +3,14 @@ from __future__ import annotations
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.config import Settings
 from app.db.connection import open_connection
 from app.dependencies import require_project_scope
 from app.errors import ApiError, ProjectExternalIdConflict
+from app.repositories.audit import record_audit_event
 from app.repositories.projects import Project, ProjectRepository
 from app.scope.context import ScopeContext
 
@@ -40,6 +41,9 @@ class ProjectResponse(BaseModel):
     created_by_membership_id: UUID | None
     created_at: str
     updated_at: str
+    archived_at: str | None = None
+    archived_by_membership_id: UUID | None = None
+    archive_reason: str | None = None
 
     @classmethod
     def from_project(cls, project: Project) -> "ProjectResponse":
@@ -53,6 +57,11 @@ class ProjectResponse(BaseModel):
             created_by_membership_id=project.created_by_membership_id,
             created_at=project.created_at.isoformat(),
             updated_at=project.updated_at.isoformat(),
+            archived_at=(
+                project.archived_at.isoformat() if project.archived_at else None
+            ),
+            archived_by_membership_id=project.archived_by_membership_id,
+            archive_reason=project.archive_reason,
         )
 
 
@@ -92,6 +101,7 @@ def list_projects(
 @router.post("/projects", response_model=ProjectResponse, status_code=201)
 def create_project(
     payload: ProjectCreateRequest,
+    request: Request,
     context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
 ) -> ProjectResponse:
     scope, settings = context
@@ -101,6 +111,22 @@ def create_project(
                 scope,
                 external_id=payload.external_id,
                 name=payload.name,
+            )
+            record_audit_event(
+                connection,
+                tenant_id=scope.tenant_id,
+                project_id=project.id,
+                actor_user_id=scope.user_id,
+                actor_membership_id=scope.membership_id,
+                action="PROJECT_CREATED",
+                entity_type="PROJECT",
+                entity_id=project.id,
+                correlation_id=getattr(request.state, "correlation_id", None),
+                metadata={
+                    "external_id": project.external_id,
+                    "status": project.status,
+                    "version": project.version,
+                },
             )
     except ProjectExternalIdConflict as exc:
         raise ApiError(

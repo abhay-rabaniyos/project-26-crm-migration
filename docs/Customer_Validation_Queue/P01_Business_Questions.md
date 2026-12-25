@@ -1,9 +1,8 @@
-# P01 Business / Owner Questions (W01)
+# P01 Business / Owner Questions (W01–W04)
 
 Project 26 · P01 · prepared 2026-12-25. All questions OPEN. No customer policy
-is inferred and no real customer data is used. W01 implements only the local
-synthetic foundation; these questions do not block the authorized W01 local
-validation.
+is inferred and no real customer data is used. P01 implements only the local
+synthetic foundation; these questions do not block local synthetic validation.
 
 | CQ-ID | Phase | Requirement / decision | Question / evidence | Owner | Authorized fallback or NONE | Impact / dependent gate | Disposition |
 | --- | --- | --- | --- | --- | --- | --- | --- |

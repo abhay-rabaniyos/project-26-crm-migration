@@ -1,0 +1,526 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+import psycopg
+from psycopg.rows import dict_row
+
+from app.errors import ApiError
+from app.models.schemas import MigrationRequest, MigrationResult
+from app.repositories.audit import insert_audit_event, record_audit_event
+from app.repositories.projects import Project, ProjectRepository
+from app.repositories.workflows import (
+    AuditRepository,
+    MappingDraft,
+    WorkflowRepository,
+    WorkflowRun,
+)
+from app.scope.context import ScopeContext
+from app.services.advisory import run_advisory_analysis
+from app.services.project_access import require_project_access
+
+
+def _audit(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    action: str,
+    entity_type: str,
+    entity_id: UUID | None,
+    correlation_id: str | None,
+    metadata: dict | None = None,
+) -> None:
+    insert_audit_event(
+        connection,
+        tenant_id=scope.tenant_id,
+        project_id=project_id,
+        actor_user_id=scope.user_id,
+        actor_membership_id=scope.membership_id,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        correlation_id=correlation_id,
+        metadata=metadata or {},
+    )
+
+
+def analyze_project_request(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    request: MigrationRequest,
+    *,
+    correlation_id: str | None = None,
+) -> MigrationResult:
+    """Run the accepted advisory graph and persist scoped evidence."""
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="ANALYSIS_CREATE",
+        allowed_roles={"ANALYST"},
+        require_active=True,
+        correlation_id=correlation_id,
+    )
+    result = run_advisory_analysis(request, record_legacy_audit=False)
+    with connection.transaction():
+        run = WorkflowRepository(connection).create_run(
+            scope,
+            project_id,
+            result,
+            source_schema_name=request.source_schema.name,
+            destination_schema_name=request.destination_schema.name,
+        )
+        _audit(
+            connection,
+            scope,
+            project_id,
+            action="ADVISORY_ANALYSIS_RECORDED",
+            entity_type="WORKFLOW_RUN",
+            entity_id=run.id,
+            correlation_id=correlation_id,
+            metadata={
+                "workflow_id": result.workflow_id,
+                "status": result.status,
+                "route_name": result.route.route_name,
+                "mapping_count": len(result.mappings),
+                "llm_used": result.llm_trace.llm_used,
+                "llm_status": result.llm_trace.status,
+                "result_sha256": run.result_sha256,
+            },
+        )
+    return result
+
+
+def list_project_runs(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    limit: int,
+    offset: int,
+    correlation_id: str | None = None,
+) -> tuple[list[WorkflowRun], int]:
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="ANALYSIS_LIST",
+        correlation_id=correlation_id,
+    )
+    return WorkflowRepository(connection).list_runs_for_project(
+        scope,
+        project_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def get_project_run(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    workflow_id: str,
+    *,
+    correlation_id: str | None = None,
+) -> WorkflowRun:
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="ANALYSIS_READ",
+        correlation_id=correlation_id,
+    )
+    run = WorkflowRepository(connection).get_run(scope, project_id, workflow_id)
+    if run is None:
+        raise ApiError(404, "WORKFLOW_RUN_NOT_FOUND", "Workflow run was not found.")
+    return run
+
+
+def create_mapping_draft(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    workflow_id: str,
+    *,
+    correlation_id: str | None = None,
+) -> MappingDraft:
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="MAPPING_DRAFT_CREATE",
+        allowed_roles={"ANALYST"},
+        require_active=True,
+        correlation_id=correlation_id,
+    )
+    repository = WorkflowRepository(connection)
+    run = repository.get_run(scope, project_id, workflow_id)
+    if run is None:
+        raise ApiError(404, "WORKFLOW_RUN_NOT_FOUND", "Workflow run was not found.")
+    with connection.transaction():
+        draft = repository.create_draft(scope, project_id, run)
+        _audit(
+            connection,
+            scope,
+            project_id,
+            action="MAPPING_DRAFT_CREATED",
+            entity_type="MAPPING_DRAFT",
+            entity_id=draft.id,
+            correlation_id=correlation_id,
+            metadata={
+                "workflow_id": workflow_id,
+                "artifact_sha256": draft.artifact_sha256,
+                "status": draft.status,
+            },
+        )
+    return draft
+
+
+def list_mapping_drafts(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    limit: int,
+    offset: int,
+    correlation_id: str | None = None,
+) -> tuple[list[MappingDraft], int]:
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="MAPPING_DRAFT_LIST",
+        correlation_id=correlation_id,
+    )
+    return WorkflowRepository(connection).list_drafts_for_project(
+        scope,
+        project_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def get_mapping_draft(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    draft_id: UUID,
+    *,
+    correlation_id: str | None = None,
+) -> MappingDraft:
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="MAPPING_DRAFT_READ",
+        correlation_id=correlation_id,
+    )
+    draft = WorkflowRepository(connection).get_draft(scope, project_id, draft_id)
+    if draft is None:
+        raise ApiError(404, "MAPPING_DRAFT_NOT_FOUND", "Mapping draft was not found.")
+    return draft
+
+
+def decide_mapping_draft(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    draft_id: UUID,
+    *,
+    decision: str,
+    reason: str,
+    correlation_id: str | None = None,
+):
+    """Reviewer decision with explicit independence and archive checks."""
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="MAPPING_APPROVAL_DECIDE",
+        allowed_roles={"REVIEWER"},
+        require_active=True,
+        correlation_id=correlation_id,
+    )
+    repository = WorkflowRepository(connection)
+    denied: ApiError | None = None
+    denied_reason: str | None = None
+    try:
+        with connection.transaction():
+            draft = repository.get_draft(
+                scope,
+                project_id,
+                draft_id,
+                for_update=True,
+            )
+            if draft is None:
+                raise ApiError(
+                    404,
+                    "MAPPING_DRAFT_NOT_FOUND",
+                    "Mapping draft was not found.",
+                )
+            if draft.author_user_id == scope.user_id:
+                denied_reason = "SELF_APPROVAL_FORBIDDEN"
+                denied = ApiError(
+                    403,
+                    "SELF_APPROVAL_FORBIDDEN",
+                    "A reviewer cannot decide on their own mapping draft.",
+                )
+                raise denied
+            if draft.status != "DRAFT":
+                denied_reason = "MAPPING_ALREADY_DECIDED"
+                denied = ApiError(
+                    409,
+                    "MAPPING_ALREADY_DECIDED",
+                    "The mapping draft already has a final decision.",
+                )
+                raise denied
+
+            approval = repository.create_approval(
+                scope,
+                project_id,
+                draft,
+                decision=decision,
+                reason=reason,
+            )
+            repository.set_draft_status(
+                scope,
+                project_id,
+                draft_id,
+                decision,
+            )
+            _audit(
+                connection,
+                scope,
+                project_id,
+                action=(
+                    "MAPPING_APPROVED"
+                    if decision == "APPROVED"
+                    else "MAPPING_REJECTED"
+                ),
+                entity_type="APPROVAL",
+                entity_id=approval.id,
+                correlation_id=correlation_id,
+                metadata={
+                    "draft_id": draft_id,
+                    "decision": decision,
+                    "artifact_sha256": approval.artifact_sha256,
+                    "reason": reason,
+                    "author_user_id": draft.author_user_id,
+                    "approver_user_id": scope.user_id,
+                },
+            )
+            return approval
+    except ApiError:
+        if denied is not None and denied_reason is not None:
+            record_audit_event(
+                connection,
+                tenant_id=scope.tenant_id,
+                project_id=project_id,
+                actor_user_id=scope.user_id,
+                actor_membership_id=scope.membership_id,
+                action="MAPPING_APPROVAL_DENIED",
+                entity_type="MAPPING_DRAFT",
+                entity_id=draft_id,
+                correlation_id=correlation_id,
+                metadata={"reason_code": denied_reason},
+            )
+        raise
+
+
+def list_project_audit(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    limit: int,
+    offset: int,
+    correlation_id: str | None = None,
+) -> tuple[list[dict], int]:
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="AUDIT_READ",
+        correlation_id=correlation_id,
+    )
+    return AuditRepository(connection).list_for_project(
+        scope,
+        project_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def project_summary(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    correlation_id: str | None = None,
+) -> dict:
+    access = require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="PROJECT_SUMMARY_READ",
+        correlation_id=correlation_id,
+    )
+    from app.repositories.workflows import ProjectSummaryRepository
+
+    counts = ProjectSummaryRepository(connection).summary(scope, project_id)
+    return {
+        "project_id": project_id,
+        "status": access.project_status,
+        **counts,
+    }
+
+
+def _lock_project_status(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+) -> dict | None:
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            """
+            SELECT id, tenant_id, external_id, name, status, version,
+                   created_by_membership_id, created_at, updated_at,
+                   archived_at, archived_by_membership_id, archive_reason
+            FROM projects
+            WHERE tenant_id = %s AND id = %s
+            FOR UPDATE
+            """,
+            (scope.tenant_id, project_id),
+        )
+        return cursor.fetchone()
+
+
+def archive_project(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    reason: str | None = None,
+    correlation_id: str | None = None,
+) -> Project:
+    """Archive requires an explicit ADMIN project assignment."""
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="PROJECT_ARCHIVE",
+        allowed_roles={"ADMIN"},
+        correlation_id=correlation_id,
+    )
+    try:
+        with connection.transaction():
+            row = _lock_project_status(connection, scope, project_id)
+            if row is None:
+                raise ApiError(404, "PROJECT_NOT_FOUND", "Project was not found.")
+            if row["status"] != "ACTIVE":
+                raise ApiError(
+                    409,
+                    "PROJECT_NOT_ACTIVE",
+                    "Only an active project can be archived.",
+                )
+            updated = connection.execute(
+                """
+                UPDATE projects
+                SET status = 'ARCHIVED',
+                    archived_at = now(),
+                    archived_by_membership_id = %s,
+                    archive_reason = %s,
+                    updated_at = now(),
+                    version = version + 1
+                WHERE tenant_id = %s AND id = %s
+                RETURNING id, tenant_id, external_id, name, status, version,
+                          created_by_membership_id, created_at, updated_at,
+                          archived_at, archived_by_membership_id, archive_reason
+                """,
+                (scope.membership_id, reason, scope.tenant_id, project_id),
+            ).fetchone()
+            project = Project.from_row(updated)
+            _audit(
+                connection,
+                scope,
+                project_id,
+                action="PROJECT_ARCHIVED",
+                entity_type="PROJECT",
+                entity_id=project_id,
+                correlation_id=correlation_id,
+                metadata={
+                    "previous_status": "ACTIVE",
+                    "status": "ARCHIVED",
+                    "version": project.version,
+                    "reason": reason,
+                },
+            )
+            return project
+    except psycopg.errors.RaiseException:
+        raise
+    except ApiError:
+        raise
+
+
+def reopen_project(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    reason: str | None = None,
+    correlation_id: str | None = None,
+) -> Project:
+    """Reopen requires an explicit ADMIN project assignment."""
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="PROJECT_REOPEN",
+        allowed_roles={"ADMIN"},
+        correlation_id=correlation_id,
+    )
+    with connection.transaction():
+        row = _lock_project_status(connection, scope, project_id)
+        if row is None:
+            raise ApiError(404, "PROJECT_NOT_FOUND", "Project was not found.")
+        if row["status"] != "ARCHIVED":
+            raise ApiError(
+                409,
+                "PROJECT_NOT_ARCHIVED",
+                "Only an archived project can be reopened.",
+            )
+        updated = connection.execute(
+            """
+            UPDATE projects
+            SET status = 'ACTIVE',
+                archived_at = NULL,
+                archived_by_membership_id = NULL,
+                archive_reason = NULL,
+                updated_at = now(),
+                version = version + 1
+            WHERE tenant_id = %s AND id = %s
+            RETURNING id, tenant_id, external_id, name, status, version,
+                      created_by_membership_id, created_at, updated_at,
+                      archived_at, archived_by_membership_id, archive_reason
+            """,
+            (scope.tenant_id, project_id),
+        ).fetchone()
+        project = Project.from_row(updated)
+        _audit(
+            connection,
+            scope,
+            project_id,
+            action="PROJECT_REOPENED",
+            entity_type="PROJECT",
+            entity_id=project_id,
+            correlation_id=correlation_id,
+            metadata={
+                "previous_status": "ARCHIVED",
+                "status": "ACTIVE",
+                "version": project.version,
+                "reason": reason,
+            },
+        )
+        return project

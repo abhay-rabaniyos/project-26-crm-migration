@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends
 from app.data.scenarios import SCENARIOS
 from app.dependencies import require_legacy_synthetic_demo
 from app.models.schemas import AuditRecord, DemoScenario, MigrationRequest, MigrationResult
-from app.services.orchestrators.migration_orchestrator import AUDIT_LOG, run_migration
+from app.services.advisory import run_advisory_analysis
+from app.services.orchestrators.migration_orchestrator import AUDIT_LOG
 
 router = APIRouter(
     prefix="/api",
@@ -19,7 +20,7 @@ def list_scenarios():
 
 @router.post("/migrations/analyze", response_model=MigrationResult)
 def analyze_migration(request: MigrationRequest):
-    return run_migration(request)
+    return run_advisory_analysis(request, record_legacy_audit=True)
 
 
 @router.get("/audit", response_model=list[AuditRecord])

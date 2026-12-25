@@ -1,9 +1,10 @@
 # Database setup and local development configuration (P01-W01)
 
-Status: P01-W01 foundation only. This document covers PostgreSQL, versioned
-migrations, development-only synthetic identity and local Compose settings.
-Production authentication, durable audit, role/approval workflows and project
-lifecycle are **not** implemented in W01.
+Status: P01-W01..W04 backend foundation. This document covers PostgreSQL,
+versioned migrations, development-only synthetic identity, local Compose
+settings, project grants and reviewer independence (W02), durable project
+lifecycle and audit history (W03), and the project-scoped advisory workflow
+entry point (W04). Production authentication is **not** implemented.
 
 ## Components
 
@@ -168,12 +169,41 @@ URL, so that role needs `CREATEDB` (the Compose default user is a superuser).
 SQLite and mocked databases are not used for persistence tests. If
 `P01_TEST_DATABASE_URL` is unset, integration tests are skipped with a reason.
 
-## W01 limits
+## P01 backend workspace (W02–W04)
 
-- No production authentication, session or OIDC flow.
-- No worker process or worker-isolation test; W01 covers API/service and
-  database scoped paths only.
-- No role/approval enforcement (W02), lifecycle/archive/durable audit (W03) or
-  enterprise analysis integration (W04).
-- Project grant rows are persisted with constraints; grant authorization
-  enforcement belongs to W02.
+Migration `0002_project_workflow_approval_audit.sql` adds archive fields,
+`workflow_runs`, `mapping_drafts`, `approvals` and append-only `audit_events`.
+
+| Work item | Backend behavior |
+| --- | --- |
+| W02 grants and reviewer independence | Every workspace action resolves the tenant and an explicit `project_grants` row for the membership. Missing assignment returns `403 PROJECT_ASSIGNMENT_REQUIRED`; ADMIN does not bypass it. ANALYST (`ANALYST` membership and grant roles) creates advisory runs and mapping drafts. REVIEWER (`REVIEWER` role and grant) decides drafts and cannot decide their own draft (`403 SELF_APPROVAL_FORBIDDEN`). OPERATOR and ADMIN cannot approve. |
+| W03 lifecycle and durable audit | `POST /api/v1/projects/{project_id}/archive` and `.../reopen` require ADMIN membership and ADMIN project grant. Archive blocks new analysis, draft and approval actions with `409 PROJECT_ARCHIVED`; approved evidence and audit history stay readable. `GET /api/v1/projects/{project_id}/summary` returns scoped state counts. Audit events are written in PostgreSQL and cannot be updated or deleted. |
+| W04 advisory compatibility | `POST /api/v1/projects/{project_id}/analyses` runs the accepted five-agent workflow behind `app/services/advisory.py`, persists scoped evidence and returns the unchanged `MigrationResult` shape. The legacy development demo entry point uses the same service. Project-scoped runs never enter the legacy in-memory `AUDIT_LOG`. |
+
+Workspace endpoints (all require the development identity header in local mode):
+
+| Method and path | Role / rule |
+| --- | --- |
+| `POST /api/v1/projects/{project_id}/analyses` | ANALYST; writes `workflow_runs` evidence and an audit event |
+| `GET /api/v1/projects/{project_id}/analyses` | Any explicit project grant |
+| `GET /api/v1/projects/{project_id}/analyses/{workflow_id}` | Any explicit project grant; scoped lookup |
+| `POST /api/v1/projects/{project_id}/mapping-drafts` | ANALYST; creates draft from stored `workflow_id` |
+| `GET /api/v1/projects/{project_id}/mapping-drafts` | Any explicit project grant |
+| `GET /api/v1/projects/{project_id}/mapping-drafts/{draft_id}` | Any explicit project grant |
+| `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/approvals` | REVIEWER, different user from draft author |
+| `GET /api/v1/projects/{project_id}/audit` | Any explicit project grant |
+| `GET /api/v1/projects/{project_id}/summary` | Any explicit project grant |
+| `POST /api/v1/projects/{project_id}/archive` | ADMIN with ADMIN project grant; active project only |
+| `POST /api/v1/projects/{project_id}/reopen` | ADMIN with ADMIN project grant; archived project only |
+
+Audit metadata stores references, counts, statuses and redacted reasons only.
+Secret-key values and secret-looking text are replaced with `[REDACTED]`.
+
+## Limits
+
+- No production authentication, session or OIDC flow (CQ-P01-01 remains open).
+- No worker process or worker-isolation test; scoped API/service and database
+  paths are covered, not a background worker.
+- No frontend or role-workspace UI change was made in this backend-only work.
+- Legacy database rows created by W01 remain readable; the archive consistency
+  constraint applies to all rows.

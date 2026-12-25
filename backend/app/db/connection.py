@@ -28,6 +28,7 @@ def open_connection(database_url: str | None = None) -> Iterator[psycopg.Connect
         connect_timeout=5,
         row_factory=dict_row,
         application_name="p26-backend",
+        autocommit=True,
     )
     try:
         yield connection

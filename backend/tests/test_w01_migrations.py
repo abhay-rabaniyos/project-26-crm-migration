@@ -18,13 +18,12 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
     url = database_factory()
 
     first = apply_migrations(url)
-    assert first == [
-        {
-            "version": "0001_tenant_membership_project_foundation",
-            "status": "applied",
-            "checksum": first[0]["checksum"],
-        }
+    assert [row["version"] for row in first] == [
+        "0001_tenant_membership_project_foundation",
+        "0002_project_workflow_approval_audit",
     ]
+    assert [row["status"] for row in first] == ["applied", "applied"]
+    assert all(row["checksum"] for row in first)
 
     with psycopg.connect(url) as connection:
         tables = {
@@ -49,20 +48,34 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "projects",
         "project_grants",
     } <= tables
+    assert {
+        "workflow_runs",
+        "mapping_drafts",
+        "approvals",
+        "audit_events",
+    } <= tables
     for constraint in (
         "projects_tenant_external_id_key",
         "projects_tenant_id_id_key",
         "projects_created_by_membership_fk",
+        "projects_archive_consistency_check",
         "memberships_tenant_user_key",
         "memberships_tenant_id_id_key",
         "project_grants_tenant_project_membership_key",
         "project_grants_project_fk",
         "project_grants_membership_fk",
+        "workflow_runs_project_fk",
+        "workflow_runs_membership_fk",
+        "mapping_drafts_workflow_run_fk",
+        "mapping_drafts_project_fk",
+        "approvals_independent_reviewer_check",
+        "approvals_draft_fk",
+        "audit_events_project_fk",
     ):
         assert constraint in constraints
 
     second = apply_migrations(url)
-    assert [row["status"] for row in second] == ["skipped"]
+    assert [row["status"] for row in second] == ["skipped", "skipped"]
 
 
 def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_path):
@@ -71,18 +84,18 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     tampered_dir = tmp_path / "migrations"
     tampered_dir.mkdir()
-    source = MIGRATIONS_DIR / "0001_tenant_membership_project_foundation.sql"
-    (tampered_dir / source.name).write_text(
-        source.read_text(encoding="utf-8") + "\n-- changed after apply\n",
-        encoding="utf-8",
-    )
+    for migration_file in MIGRATIONS_DIR.glob("*.sql"):
+        content = migration_file.read_text(encoding="utf-8")
+        if migration_file.name == "0001_tenant_membership_project_foundation.sql":
+            content += "\n-- changed after apply\n"
+        (tampered_dir / migration_file.name).write_text(content, encoding="utf-8")
 
     with pytest.raises(MigrationError, match="Checksum mismatch"):
         apply_migrations(url, tampered_dir)
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 1
+    assert count == 2
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):
