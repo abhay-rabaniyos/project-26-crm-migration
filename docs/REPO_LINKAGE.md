@@ -24,8 +24,8 @@ Original source reference from Set 01: `https://github.com/abhay-coder-infocreon
 
 ## Repository linkage — P01-W01
 
-Prepared 2026-12-25. No repository was committed or pushed by W01. Fields are
-marked PENDING or NOT_SUPPLIED where owner input was not supplied.
+Prepared 2026-12-25. Committed and pushed by owner instruction on 2026-12-25.
+Fields are marked PENDING or NOT_SUPPLIED where owner input was not supplied.
 
 | Linkage field | Value |
 | --- | --- |
@@ -33,7 +33,9 @@ marked PENDING or NOT_SUPPLIED where owner input was not supplied.
 | Accepted P00 phase-specific Repomix used as evidence | `docs/phase-evidence/P00/repomix/repomix-output.xml` (SHA-256 `324916d0657f519343c91ca9314dfce1bea5e2caba5e36cd878598be04ae2b17`) |
 | Authorized application baseline | `6a70681e9390c8b7a0c9784db7b9ed798716dcb5` |
 | P01 starting revision | `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` (local `main` HEAD before W01 edits) |
-| W01 tested revision | Uncommitted working tree based on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`; no commit created before owner review |
+| Target repository | `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform` (`fde` remote) |
+| W01 tested revision | Working tree based on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`; committed unchanged as `2ba9cbb4f8363f8ad383df2405bcb662642904dd` |
+| W01 commit / push | `2ba9cbb4f8363f8ad383df2405bcb662642904dd` on `main`; push `309b67f..2ba9cbb`; remote `main` verified at the same SHA |
 | Approved instructions repository URL + SHA | **NOT_SUPPLIED** — local supplied artifacts hashed in `docs/phase-evidence/P01/source/instructions_sha256.txt` |
 | Phase discussion link | **NOT_SUPPLIED** — local owner instruction message recorded above |
 | Owner / reviewer | **PENDING** owner review and approval |

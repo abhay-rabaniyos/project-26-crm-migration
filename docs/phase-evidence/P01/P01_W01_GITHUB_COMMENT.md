@@ -1,9 +1,10 @@
 ## Project 26 — P01-W01 (R01-01) W01 evidence summary
 
 **Scope:** tenant, membership and scoped project foundation only. W02–W04 not started.
+**Repository:** `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform` (branch `main`).
 **Authorization reference:** owner instruction message dated 2026-12-25 (P00 ACCEPTED; P01 implementation AUTHORIZED WITH BOUNDED CONDITIONS; W01–W04 in sequence; W01 requested). No discussion URL supplied.
 **Baseline / P01 start SHA:** `6a70681e9390c8b7a0c9784db7b9ed798716dcb5` / `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`.
-**Tested revision:** uncommitted working tree on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` (no commit created before owner review).
+**Tested and committed revision:** validated as working tree on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`; committed without runtime changes as `2ba9cbb4f8363f8ad383df2405bcb662642904dd` and pushed to `main` on 2026-12-25.
 
 ### Implemented
 
@@ -39,4 +40,6 @@ Environment: Windows 11 Git Bash, Python 3.12.10, Docker 29.10.1, Compose v5.8.1
 - **UI SKIP:** no frontend/UI changes in W01.
 - **Known limits:** no production authentication/OIDC; no worker process or worker isolation test; grant authorization deferred to W02; multi-tenant user fails closed (`TENANT_SELECTION_REQUIRED`).
 
-Evidence index: `docs/phase-evidence/P01/P01_W01_REPORT.md`, `P01_W01_VALIDATION_RESULTS.csv`, `logs/`, `source/instructions_sha256.txt`. Suggested commit message: `feat(p01-w01): add tenant, membership and scoped project foundation`.
+**Commit / push:** `2ba9cbb4f8363f8ad383df2405bcb662642904dd` (`feat(p01-w01): add tenant, membership and scoped project foundation`) pushed to `fde` `main` as `309b67f..2ba9cbb`; remote `main` verified at the same SHA. A follow-up docs commit records this push and adds no runtime changes.
+
+Evidence index: `docs/phase-evidence/P01/P01_W01_REPORT.md`, `validation/P01_W01_VALIDATION_RESULTS.csv`, `logs/`, `source/instructions_sha256.txt`.

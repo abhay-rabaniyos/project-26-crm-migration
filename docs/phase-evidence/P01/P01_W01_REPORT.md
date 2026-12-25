@@ -1,8 +1,12 @@
 # Project 26 — P01-W01 (R01-01) Tenant, membership and scoped project foundation
 
-Report status: **W01 IMPLEMENTATION AND VALIDATION COMPLETE — OWNER REVIEW PENDING.**
-No commit or push was created. W02, W03 and W04 were not started. The accepted
-deterministic five-agent workflow and its P00 outcomes are preserved.
+Report status: **W01 IMPLEMENTATION AND VALIDATION COMPLETE — COMMITTED AND
+PUSHED FOR OWNER REVIEW.** Validation ran on the working tree based on
+`309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`. After validation, by owner
+instruction dated 2026-12-25, the tested files were committed unchanged as
+`2ba9cbb4f8363f8ad383df2405bcb662642904dd` and pushed to the FDE Project 26
+repository `main`; see section 10. W02, W03 and W04 were not started. The
+accepted deterministic five-agent workflow and its P00 outcomes are preserved.
 
 ## 1. Authorization and inputs
 
@@ -12,6 +16,7 @@ deterministic five-agent workflow and its P00 outcomes are preserved.
 | Prepared | 2026-12-25 (local workstation) |
 | Authorization discussion reference | Owner instruction message for Project 26, P01-W01 implementation, dated 2026-12-25 (local thread; no GitHub discussion URL supplied): P01 Initial Assessment **ACCEPTED**; P01 Implementation **AUTHORIZED WITH BOUNDED CONDITIONS**; W01–W04 authorized in published sequence; W01 only requested. |
 | Repository | `https://github.com/abhay-coder-infocreon/AA008-CRM-Data-Migration-Mapping-Intelligence` |
+| Target repository (post-validation push) | `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform` (`fde` remote, branch `main`) |
 | Authorized application baseline | `6a70681e9390c8b7a0c9784db7b9ed798716dcb5` |
 | P01 starting revision | `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` (`main`, verified before edits) |
 | Starting branch | `main` |
@@ -19,7 +24,7 @@ deterministic five-agent workflow and its P00 outcomes are preserved.
 | P00 evidence snapshot used | Accepted phase-specific `docs/phase-evidence/P00/repomix/repomix-output.xml` (SHA-256 `324916d0657f519343c91ca9314dfce1bea5e2caba5e36cd878598be04ae2b17`), not the repository-root Repomix |
 | Local instruction hashes | `docs/phase-evidence/P01/source/instructions_sha256.txt` (no approved instructions repository URL/SHA was supplied) |
 | Instructions read | Product Bible; Set 01 baseline/decisions/operating decisions; Set 02 architecture, domain/data, connector, AI and UI contracts; `P01_Feeder.md`; Set 03 invariants, repository, security and gap/UI guardrails; Set 04 execution protocol, evidence templates and `P01_Validation.md`; P00 evidence and API contract |
-| Final tested revision | Uncommitted working tree based on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` (final commit SHA does not exist; no commit requested) |
+| Final tested revision | Validated as working tree based on `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`; committed unchanged as `2ba9cbb4f8363f8ad383df2405bcb662642904dd` |
 
 No destructive reset was performed. Existing user work and untracked input
 folders are unchanged.
@@ -249,10 +254,19 @@ Evidence: `P01_W01_VALIDATION_RESULTS.csv`, `P01_W01_GITHUB_COMMENT.md`,
 
 ## 9. Handoff
 
-- **Current revision:** uncommitted working tree on
-  `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea`; tested runtime code is the
-  working tree at the time of the recorded runs. No commit or push was made.
-- **Suggested commit message:** `feat(p01-w01): add tenant, membership and
+- **Current revision:** `2ba9cbb4f8363f8ad383df2405bcb662642904dd` on `main`
+  (the validated working tree committed unchanged). Pushed to the FDE Project 26
+  repository on 2026-12-25; see section 10.
+- **Commit message used:** `feat(p01-w01): add tenant, membership and
   scoped project foundation`
 - **Stop condition:** W01 only. Waiting for owner review and required owner
   approval before any W02 work.
+
+## 10. Post-validation commit and push record
+
+- **Owner instruction:** push to `https://github.com/FDE-Projects-Infocreon/Project-26---Enterprise-Data-Migration-Transformation-Intelligence-Platform.git` and provide the GitHub comment text, 2026-12-25.
+- **Commit:** `2ba9cbb4f8363f8ad383df2405bcb662642904dd` — `feat(p01-w01): add tenant, membership and scoped project foundation` (45 W01 implementation, test, documentation and evidence files).
+- **Excluded from commit:** preserved untracked `P001/` and `md_files/`, and gitignored local `.env`.
+- **Push result:** `309b67f..2ba9cbb  main -> main` to `fde`; remote `main` verified at `2ba9cbb4f8363f8ad383df2405bcb662642904dd` via GitHub API. Log: `logs/git-push.txt`.
+- **Tested revision equivalence:** no runtime or test file changed after the recorded validation runs; only this handoff/evidence record was added in a follow-up docs commit.
+- **Evidence hashes:** `P01_EVIDENCE_MANIFEST.csv` and `SHA256SUMS` were regenerated after this record was added.
