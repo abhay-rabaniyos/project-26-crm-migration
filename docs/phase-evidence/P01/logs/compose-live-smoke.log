@@ -1,0 +1,42 @@
+--- compose ps ---
+NAME                                             IMAGE                                         COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+crmdatamigrationmappingintelligence-backend-1    crmdatamigrationmappingintelligence-backend   "sh -c 'python -m ap…"   backend    32 seconds ago   Up 25 seconds (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+crmdatamigrationmappingintelligence-postgres-1   postgres:16-alpine                            "docker-entrypoint.s…"   postgres   32 seconds ago   Up 31 seconds (healthy)   127.0.0.1:5432->5432/tcp
+--- backend logs ---
+backend-1  | SKIPPED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+backend-1  | migrations complete: 1 file(s)
+backend-1  | INFO:     Started server process [8]
+backend-1  | INFO:     Waiting for application startup.
+backend-1  | INFO:     Application startup complete.
+backend-1  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+backend-1  | INFO:     127.0.0.1:60334 - "GET /health HTTP/1.1" 200 OK
+backend-1  | INFO:     127.0.0.1:51008 - "GET /health HTTP/1.1" 200 OK
+backend-1  | INFO:     127.0.0.1:46744 - "GET /health HTTP/1.1" 200 OK
+--- health ---
+{"status":"ok"}
+HTTP_STATUS:200
+--- apply synthetic fixture to local p26 database ---
+INSERT 0 2
+INSERT 0 6
+INSERT 0 6
+INSERT 0 3
+INSERT 0 3
+--- legacy synthetic demo scenarios ---
+
+HTTP_STATUS:200
+3867 /tmp/p01_scenarios.json
+--- tenant alpha project list ---
+{"items":[{"id":"20000000-0000-4000-8000-000000000001","tenant_id":"11111111-1111-4111-8111-111111111111","external_id":"crm-migration-001","name":"Alpha CRM Migration","status":"ACTIVE","version":1,"created_by_membership_id":"10000000-0000-4000-8000-000000000001","created_at":"2026-12-25T07:26:28.654912+00:00","updated_at":"2026-12-25T07:26:28.654912+00:00"},{"id":"20000000-0000-4000-8000-000000000002","tenant_id":"11111111-1111-4111-8111-111111111111","external_id":"alpha-appointments-002","name":"Alpha Appointments Migration","status":"ACTIVE","version":1,"created_by_membership_id":"10000000-0000-4000-8000-000000000002","created_at":"2026-12-25T07:26:28.654912+00:00","updated_at":"2026-12-25T07:26:28.654912+00:00"}],"total":2,"limit":50,"offset":0}
+HTTP_STATUS:200
+--- tenant beta project list ---
+{"items":[{"id":"20000000-0000-4000-8000-000000000003","tenant_id":"22222222-2222-4222-8222-222222222222","external_id":"crm-migration-001","name":"Beta CRM Migration","status":"ACTIVE","version":1,"created_by_membership_id":"10000000-0000-4000-8000-000000000003","created_at":"2026-12-25T07:26:28.654912+00:00","updated_at":"2026-12-25T07:26:28.654912+00:00"}],"total":1,"limit":50,"offset":0}
+HTTP_STATUS:200
+--- tenant alpha direct lookup of tenant beta project ---
+{"error":{"code":"PROJECT_NOT_FOUND","message":"Project was not found.","correlation_id":"505529c2-4df8-4bc5-85fe-2228368e173f"}}
+HTTP_STATUS:404
+--- disabled membership ---
+{"error":{"code":"MEMBERSHIP_DISABLED","message":"The membership is disabled.","correlation_id":"cc580ce5-cc86-40b3-8170-e3513ea7e2b9"}}
+HTTP_STATUS:403
+--- missing identity header ---
+{"error":{"code":"AUTHENTICATION_REQUIRED","message":"The development synthetic identity header is required.","correlation_id":"e773e060-996f-4afb-b85d-1234bb8ef615"}}
+HTTP_STATUS:401

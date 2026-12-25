@@ -1,0 +1,40 @@
+STARTING_HEAD=309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea
+STARTING_BRANCH=main
+--- status before evidence ---
+ M .env.example
+ M backend/app/main.py
+ M backend/app/routes/migration_routes.py
+ M backend/app/services/orchestrators/migration_orchestrator.py
+ M backend/requirements.txt
+ M docker-compose.yml
+ M docs/REPO_LINKAGE.md
+ M docs/gap-analysis/GAP_REGISTER.csv
+?? P001/
+?? backend/app/config.py
+?? backend/app/db/
+?? backend/app/dependencies.py
+?? backend/app/errors.py
+?? backend/app/identity/
+?? backend/app/repositories/
+?? backend/app/routes/project_routes.py
+?? backend/app/scope/
+?? backend/fixtures/
+?? backend/tests/conftest.py
+?? backend/tests/test_w01_legacy_boundary.py
+?? backend/tests/test_w01_migrations.py
+?? backend/tests/test_w01_projects_api.py
+?? docs/Customer_Validation_Queue/P01_Business_Questions.md
+?? docs/DATABASE_SETUP.md
+?? docs/phase-evidence/P01/
+?? md_files/
+--- diff stat vs 309b67f ---
+warning: in the working copy of 'docs/REPO_LINKAGE.md', LF will be replaced by CRLF the next time Git touches it
+ .env.example                                       | 23 +++++++++++++++
+ backend/app/main.py                                | 33 +++++++++++++++++++++-
+ backend/app/routes/migration_routes.py             |  9 ++++--
+ .../orchestrators/migration_orchestrator.py        | 18 ++++++++++--
+ backend/requirements.txt                           |  1 +
+ docker-compose.yml                                 | 33 ++++++++++++++++++++++
+ docs/REPO_LINKAGE.md                               | 21 ++++++++++++++
+ docs/gap-analysis/GAP_REGISTER.csv                 |  4 +++
+ 8 files changed, 136 insertions(+), 6 deletions(-)

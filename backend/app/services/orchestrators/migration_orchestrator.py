@@ -595,11 +595,23 @@ def build_migration_graph():
 migration_graph = build_migration_graph()
 
 
-def run_migration(request: MigrationRequest) -> MigrationResult:
+def run_migration(
+    request: MigrationRequest,
+    *,
+    record_legacy_audit: bool = True,
+) -> MigrationResult:
+    """Run the accepted deterministic five-agent workflow.
+
+    record_legacy_audit keeps the inherited in-memory AUDIT_LOG side effect for
+    the explicitly enabled development-only synthetic demo. Enterprise callers
+    pass False so enterprise workflow information never enters the legacy
+    audit list.
+    """
     state = migration_graph.invoke({"request": request})
     audit = state["audit_record"]
-    AUDIT_LOG.insert(0, audit)
-    del AUDIT_LOG[100:]
+    if record_legacy_audit:
+        AUDIT_LOG.insert(0, audit)
+        del AUDIT_LOG[100:]
 
     return MigrationResult(
         workflow_id=state["workflow_id"],

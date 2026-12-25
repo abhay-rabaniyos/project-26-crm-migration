@@ -1,0 +1,56 @@
+--- first migration on clean database ---
+APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+migrations complete: 1 file(s)
+MIGRATE_FIRST_EXIT=0
+--- second migration (repeat) ---
+SKIPPED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+migrations complete: 1 file(s)
+MIGRATE_SECOND_EXIT=0
+--- tables and constraints ---
+             List of relations
+ Schema |       Name        | Type  | Owner 
+--------+-------------------+-------+-------
+ public | memberships       | table | p26
+ public | project_grants    | table | p26
+ public | projects          | table | p26
+ public | schema_migrations | table | p26
+ public | tenants           | table | p26
+ public | users             | table | p26
+(6 rows)
+
+                   conname                    
+----------------------------------------------
+ memberships_pkey
+ memberships_role_check
+ memberships_status_check
+ memberships_tenant_id_fkey
+ memberships_tenant_id_id_key
+ memberships_tenant_user_key
+ memberships_user_id_fkey
+ project_grants_grant_role_check
+ project_grants_membership_fk
+ project_grants_pkey
+ project_grants_project_fk
+ project_grants_tenant_id_fkey
+ project_grants_tenant_project_membership_key
+ projects_created_by_membership_fk
+ projects_external_id_not_blank
+ projects_name_not_blank
+ projects_pkey
+ projects_status_check
+ projects_tenant_external_id_key
+ projects_tenant_id_fkey
+ projects_tenant_id_id_key
+ projects_version_check
+ schema_migrations_pkey
+ tenants_name_not_blank
+ tenants_pkey
+ tenants_slug_key
+ tenants_slug_not_blank
+ tenants_status_check
+ users_display_name_not_blank
+ users_pkey
+ users_subject_key
+ users_subject_not_blank
+(32 rows)
+

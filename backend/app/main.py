@@ -1,9 +1,13 @@
 import os
+from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.errors import ApiError
 from app.routes.migration_routes import router
+from app.routes.project_routes import router as project_router
 
 app = FastAPI(
     title="CRM Data Migration Mapping Intelligence",
@@ -23,9 +27,36 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def correlation_id_middleware(request: Request, call_next):
+    supplied = (request.headers.get("X-Correlation-ID") or "").strip()
+    correlation_id = supplied[:128] if supplied else str(uuid4())
+    request.state.correlation_id = correlation_id
+    response = await call_next(request)
+    response.headers["X-Correlation-ID"] = correlation_id
+    return response
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
+    correlation_id = getattr(request.state, "correlation_id", None) or str(uuid4())
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+                "correlation_id": correlation_id,
+            }
+        },
+        headers={"X-Correlation-ID": correlation_id},
+    )
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
 app.include_router(router)
+app.include_router(project_router)

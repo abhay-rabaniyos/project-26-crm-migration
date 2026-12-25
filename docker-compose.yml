@@ -1,9 +1,35 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-p26}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in a local .env file}
+      POSTGRES_DB: ${POSTGRES_DB:-p26}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
   backend:
     build:
       context: ./backend
     ports:
       - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - "python -m app.db.migrate && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment:
       CRM_ALLOWED_ORIGINS: ${CRM_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_PORT:-5173}}
       LLM_PROVIDER: ${LLM_PROVIDER:-openai}
@@ -11,6 +37,10 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_API_BASE: ${LLM_API_BASE:-https://api.openai.com/v1/chat/completions}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-10}
+      APP_ENV: ${APP_ENV:-development}
+      APP_MODE: ${APP_MODE:-enterprise}
+      DEV_SYNTHETIC_IDENTITY_ENABLED: ${DEV_SYNTHETIC_IDENTITY_ENABLED:-false}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-p26}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-p26}
     healthcheck:
       test:
         - CMD
@@ -32,3 +62,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+volumes:
+  postgres_data:

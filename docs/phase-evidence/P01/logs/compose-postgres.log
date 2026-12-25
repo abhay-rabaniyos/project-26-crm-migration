@@ -1,0 +1,11 @@
+--- docker compose config ---
+COMPOSE_CONFIG_EXIT=0
+--- compose ps ---
+NAME                                             IMAGE                COMMAND                  SERVICE    CREATED         STATUS                   PORTS
+crmdatamigrationmappingintelligence-postgres-1   postgres:16-alpine   "docker-entrypoint.s…"   postgres   3 minutes ago   Up 3 minutes (healthy)   127.0.0.1:5432->5432/tcp
+--- postgres version ---
+PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+--- pg_isready ---
+/run/postgresql:5432 - accepting connections
+--- postgres image digest ---
+postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93

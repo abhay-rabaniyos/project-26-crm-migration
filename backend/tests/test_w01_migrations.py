@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import psycopg
+import pytest
+
+from app.db.migrate import MIGRATIONS_DIR, apply_migrations
+from app.errors import MigrationError
+
+ALPHA_TENANT = "11111111-1111-4111-8111-111111111111"
+BETA_TENANT = "22222222-2222-4222-8222-222222222222"
+ALPHA_PROJECT = "20000000-0000-4000-8000-000000000001"
+BETA_PROJECT = "20000000-0000-4000-8000-000000000003"
+ALPHA_MEMBERSHIP = "10000000-0000-4000-8000-000000000001"
+BETA_MEMBERSHIP = "10000000-0000-4000-8000-000000000003"
+
+
+def test_clean_database_migration_creates_schema_and_constraints(database_factory):
+    url = database_factory()
+
+    first = apply_migrations(url)
+    assert first == [
+        {
+            "version": "0001_tenant_membership_project_foundation",
+            "status": "applied",
+            "checksum": first[0]["checksum"],
+        }
+    ]
+
+    with psycopg.connect(url) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = 'public'"
+            ).fetchall()
+        }
+        constraints = {
+            row[0]
+            for row in connection.execute(
+                "SELECT conname FROM pg_constraint "
+                "WHERE connamespace = 'public'::regnamespace"
+            ).fetchall()
+        }
+    assert {
+        "schema_migrations",
+        "tenants",
+        "users",
+        "memberships",
+        "projects",
+        "project_grants",
+    } <= tables
+    for constraint in (
+        "projects_tenant_external_id_key",
+        "projects_tenant_id_id_key",
+        "projects_created_by_membership_fk",
+        "memberships_tenant_user_key",
+        "memberships_tenant_id_id_key",
+        "project_grants_tenant_project_membership_key",
+        "project_grants_project_fk",
+        "project_grants_membership_fk",
+    ):
+        assert constraint in constraints
+
+    second = apply_migrations(url)
+    assert [row["status"] for row in second] == ["skipped"]
+
+
+def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_path):
+    url = database_factory()
+    apply_migrations(url)
+
+    tampered_dir = tmp_path / "migrations"
+    tampered_dir.mkdir()
+    source = MIGRATIONS_DIR / "0001_tenant_membership_project_foundation.sql"
+    (tampered_dir / source.name).write_text(
+        source.read_text(encoding="utf-8") + "\n-- changed after apply\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(MigrationError, match="Checksum mismatch"):
+        apply_migrations(url, tampered_dir)
+
+    with psycopg.connect(url) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
+    assert count == 1
+
+
+def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):
+    url = database_factory()
+    apply_migrations(url)
+
+    other_dir = tmp_path / "other_migrations"
+    other_dir.mkdir()
+    (other_dir / "0002_unexpected_change.sql").write_text(
+        "SELECT 1;\n", encoding="utf-8"
+    )
+
+    with pytest.raises(MigrationError, match="not present in the migration files"):
+        apply_migrations(url, other_dir)
+
+
+def test_duplicate_external_id_allowed_across_tenants_but_not_within_tenant(
+    seeded_database_url,
+):
+    with psycopg.connect(seeded_database_url) as connection:
+        rows = connection.execute(
+            "SELECT tenant_id FROM projects WHERE external_id = %s ORDER BY tenant_id",
+            ("crm-migration-001",),
+        ).fetchall()
+        assert {row[0].hex for row in rows} == {
+            "11111111111141118111111111111111",
+            "22222222222242228222222222222222",
+        }
+
+        with pytest.raises(psycopg.errors.UniqueViolation) as exc_info:
+            connection.execute(
+                "INSERT INTO projects (tenant_id, external_id, name) "
+                "VALUES (%s, %s, %s)",
+                (ALPHA_TENANT, "crm-migration-001", "Duplicate Alpha"),
+            )
+        assert exc_info.value.diag.constraint_name == "projects_tenant_external_id_key"
+        connection.rollback()
+
+        with pytest.raises(psycopg.errors.ForeignKeyViolation) as exc_info:
+            connection.execute(
+                "INSERT INTO projects (tenant_id, external_id, name, "
+                "created_by_membership_id) VALUES (%s, %s, %s, %s)",
+                (ALPHA_TENANT, "alpha-wrong-creator", "Wrong Creator", BETA_MEMBERSHIP),
+            )
+        assert (
+            exc_info.value.diag.constraint_name == "projects_created_by_membership_fk"
+        )
+        connection.rollback()
+
+
+def test_mismatched_tenant_project_grants_fail_composite_constraints(
+    seeded_database_url,
+):
+    with psycopg.connect(seeded_database_url) as connection:
+        with pytest.raises(psycopg.errors.ForeignKeyViolation) as exc_info:
+            connection.execute(
+                "INSERT INTO project_grants "
+                "(tenant_id, project_id, membership_id, grant_role) "
+                "VALUES (%s, %s, %s, %s)",
+                (BETA_TENANT, ALPHA_PROJECT, BETA_MEMBERSHIP, "ANALYST"),
+            )
+        assert exc_info.value.diag.constraint_name == "project_grants_project_fk"
+        connection.rollback()
+
+        with pytest.raises(psycopg.errors.ForeignKeyViolation) as exc_info:
+            connection.execute(
+                "INSERT INTO project_grants "
+                "(tenant_id, project_id, membership_id, grant_role) "
+                "VALUES (%s, %s, %s, %s)",
+                (ALPHA_TENANT, ALPHA_PROJECT, BETA_MEMBERSHIP, "ANALYST"),
+            )
+        assert exc_info.value.diag.constraint_name == "project_grants_membership_fk"
+        connection.rollback()
+
+        with pytest.raises(psycopg.errors.ForeignKeyViolation) as exc_info:
+            connection.execute(
+                "INSERT INTO project_grants "
+                "(tenant_id, project_id, membership_id, grant_role) "
+                "VALUES (%s, %s, %s, %s)",
+                (BETA_TENANT, BETA_PROJECT, ALPHA_MEMBERSHIP, "ANALYST"),
+            )
+        assert exc_info.value.diag.constraint_name == "project_grants_membership_fk"
+        connection.rollback()
