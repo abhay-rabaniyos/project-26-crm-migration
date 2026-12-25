@@ -1,10 +1,11 @@
-# Database setup and local development configuration (P01-W01)
+# Database setup and local development configuration (P01 complete)
 
-Status: P01-W01..W04 backend foundation. This document covers PostgreSQL,
-versioned migrations, development-only synthetic identity, local Compose
-settings, project grants and reviewer independence (W02), durable project
-lifecycle and audit history (W03), and the project-scoped advisory workflow
-entry point (W04). Production authentication is **not** implemented.
+Status: P01-W01..W04 backend foundation plus minimum role-first frontend workspace.
+This document covers PostgreSQL, versioned migrations 0001-0003,
+development-only synthetic identity, local Compose settings, project grants and
+reviewer independence (W02), durable project lifecycle and audit history (W03),
+the project-scoped advisory workflow entry point (W04), and the workspace UI.
+Production authentication is **not** implemented.
 
 ## Components
 
@@ -179,31 +180,62 @@ Migration `0002_project_workflow_approval_audit.sql` adds archive fields,
 | W02 grants and reviewer independence | Every workspace action resolves the tenant and an explicit `project_grants` row for the membership. Missing assignment returns `403 PROJECT_ASSIGNMENT_REQUIRED`; ADMIN does not bypass it. ANALYST (`ANALYST` membership and grant roles) creates advisory runs and mapping drafts. REVIEWER (`REVIEWER` role and grant) decides drafts and cannot decide their own draft (`403 SELF_APPROVAL_FORBIDDEN`). OPERATOR and ADMIN cannot approve. |
 | W03 lifecycle and durable audit | `POST /api/v1/projects/{project_id}/archive` and `.../reopen` require ADMIN membership and ADMIN project grant. Archive blocks new analysis, draft and approval actions with `409 PROJECT_ARCHIVED`; approved evidence and audit history stay readable. `GET /api/v1/projects/{project_id}/summary` returns scoped state counts. Audit events are written in PostgreSQL and cannot be updated or deleted. |
 | W04 advisory compatibility | `POST /api/v1/projects/{project_id}/analyses` runs the accepted five-agent workflow behind `app/services/advisory.py`, persists scoped evidence and returns the unchanged `MigrationResult` shape. The legacy development demo entry point uses the same service. Project-scoped runs never enter the legacy in-memory `AUDIT_LOG`. |
+| P01 workspace UI | `frontend/src/ProjectWorkspace.tsx` is the default React/TypeScript view. It lists and selects projects, displays identity/state/summary, role-aware actions, create/archive/reopen with required reasons, reviewer decisions bound to artifact digests, project audit history and explicit denied/loading/empty/error states. The legacy AA008 demo is preserved separately in `LegacyApp.tsx`. |
+
+Migration `0003_authorization_integrity_guards.sql` adds composite identity
+foreign keys for draft author, approver and audit actor; approval binding to
+the exact draft artifact digest and author; immutable workflow, approval and
+finalized-draft guards; terminal draft transition guards; and active-project
+insert guards. After 0003 the schema has 10 tables, 77 constraints and 7
+triggers.
 
 Workspace endpoints (all require the development identity header in local mode):
 
 | Method and path | Role / rule |
 | --- | --- |
+| `GET /api/v1/me` | Resolved development identity, active membership and tenant-scoped project grants |
+| `GET /api/v1/scenarios` | Authenticated scoped access to the three accepted P00 seed scenarios for the workspace |
 | `POST /api/v1/projects/{project_id}/analyses` | ANALYST; writes `workflow_runs` evidence and an audit event |
 | `GET /api/v1/projects/{project_id}/analyses` | Any explicit project grant |
 | `GET /api/v1/projects/{project_id}/analyses/{workflow_id}` | Any explicit project grant; scoped lookup |
 | `POST /api/v1/projects/{project_id}/mapping-drafts` | ANALYST; creates draft from stored `workflow_id` |
 | `GET /api/v1/projects/{project_id}/mapping-drafts` | Any explicit project grant |
 | `GET /api/v1/projects/{project_id}/mapping-drafts/{draft_id}` | Any explicit project grant |
-| `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/approvals` | REVIEWER, different user from draft author |
+| `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/approvals` | REVIEWER, different user from draft author; request must include current `artifact_sha256` (stale digest -> `409 STALE_MAPPING_ARTIFACT`) |
 | `GET /api/v1/projects/{project_id}/audit` | Any explicit project grant |
 | `GET /api/v1/projects/{project_id}/summary` | Any explicit project grant |
-| `POST /api/v1/projects/{project_id}/archive` | ADMIN with ADMIN project grant; active project only |
-| `POST /api/v1/projects/{project_id}/reopen` | ADMIN with ADMIN project grant; archived project only |
+| `POST /api/v1/projects/{project_id}/archive` | ADMIN with ADMIN project grant; active project only; non-blank `reason` required (`422` otherwise) |
+| `POST /api/v1/projects/{project_id}/reopen` | ADMIN with ADMIN project grant; archived project only; non-blank `reason` required (`422` otherwise) |
 
 Audit metadata stores references, counts, statuses and redacted reasons only.
 Secret-key values and secret-looking text are replaced with `[REDACTED]`.
 
+## Frontend workspace setup
+
+From `frontend/`:
+
+```bash
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. The default view is the P01 project workspace.
+The API base uses `/api/v1` through the Vite proxy. In local development use
+`APP_ENV=development`, `APP_MODE=synthetic_demo` and
+`DEV_SYNTHETIC_IDENTITY_ENABLED=true` in `.env` so the legacy AA008 demo stays
+available separately. The workspace's role controls are navigation aids only;
+the backend denies unauthorized actions.
+
 ## Limits
 
 - No production authentication, session or OIDC flow (CQ-P01-01 remains open).
+- No multi-tenant user selection flow; multiple active memberships fail closed
+  (CQ-P01-04 remains open).
 - No worker process or worker-isolation test; scoped API/service and database
-  paths are covered, not a background worker.
-- No frontend or role-workspace UI change was made in this backend-only work.
+  paths are covered, not a background worker (GAP-P01-03).
+- No export endpoint exists in P01; export isolation is deferred to P08 per
+  inherited gap IG-06.
 - Legacy database rows created by W01 remain readable; the archive consistency
   constraint applies to all rows.
+- The P01 workspace is a minimum functional shell, not a full application
+  redesign.

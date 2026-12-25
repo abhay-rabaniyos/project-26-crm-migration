@@ -68,5 +68,39 @@ message.
 | Validation results | `docs/phase-evidence/P01/validation/P01_W02_W04_VALIDATION_RESULTS.csv` |
 | Report | `docs/phase-evidence/P01/P01_W02_W04_REPORT.md` |
 | Database setup | `docs/DATABASE_SETUP.md` |
-| Repository accessibility | Still PRIVATE; owner action pending |
+| Repository accessibility | Published to public personal repository after owner direction |
 | Owner / reviewer | **PENDING** owner review and approval |
+
+## Repository linkage — P01 consolidated completion (W01–W04 + workspace)
+
+Prepared 2026-12-25. Owner directed publication to the public personal
+application and evidence repositories and confirmed governing discussion #2.
+
+| Linkage field | Value |
+| --- | --- |
+| Public application repository | `https://github.com/abhay-rabaniyos/project-26-crm-migration` |
+| Public evidence repository | `https://github.com/abhay-rabaniyos/project-26-review-evidence` |
+| Branch | `main` |
+| Accepted AA008 baseline | `6a70681e9390c8b7a0c9784db7b9ed798716dcb5` |
+| P01 starting commit | `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` |
+| W01 tested commit | `2ba9cbb4f8363f8ad383df2405bcb662642904dd` |
+| Previous backend-only tested commit | `9948fb2f41713a500e2f1a8ff59b17b18d70be67` |
+| Exact final tested implementation commit | `4b86535edd1ab49f658f64d6d65ba7332925d967` |
+| Final tested source comparison | `https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea...4b86535edd1ab49f658f64d6d65ba7332925d967` |
+| Application main / evidence-only commit | Docs/evidence-only commit after `4b86535`; exact SHA recorded in final GitHub completion comment and verified after push |
+| Evidence repository commit | Exact SHA recorded in final GitHub completion comment after push |
+| Governing phase discussion | #2 |
+| Migrations | `0001_tenant_membership_project_foundation.sql`, `0002_project_workflow_approval_audit.sql`, `0003_authorization_integrity_guards.sql` |
+| Backend full suite | `docs/phase-evidence/P01/logs/pytest-p01-completion-full.log` — 95 passed, 1 nonblocking deprecation warning, exit 0 at tested commit |
+| P00 regression | `docs/phase-evidence/P01/logs/pytest-p00-regression-final.log` — 33 passed, exit 0 |
+| Frontend build | `docs/phase-evidence/P01/logs/frontend-build-p01-completion.log` — passed, exit 0 |
+| Actual API restart | `docs/phase-evidence/P01/validation/P01_RESTART_VALIDATION.json`; clean 0001-0003, repeat SKIPPED, 10 tables / 77 constraints / 7 triggers, fresh process retained evidence |
+| Role workspace UI | `frontend/src/ProjectWorkspace.tsx`; 10 screenshots in `docs/phase-evidence/P01/ui/`; 9-step walkthrough pass with 0 JS console errors |
+| Repomix | `docs/phase-evidence/P01/repomix/repomix-output.xml`; SHA-256 `7b24015220026727cb6922fe6b0526c3abaa11baa00e45eb395769f5b7ea562c`; 477,287 bytes; 81 included of 166 tracked; `.env.example` security-excluded with separately reviewable placeholder SHA-256 `1343e443be690c1d30140a161a7a1ca4ef99a75903c8bd82fce5eb5204422da2` |
+| Validation results | `docs/phase-evidence/P01/validation/P01_COMPLETION_VALIDATION_RESULTS.csv`; V01-01 PARTIAL, V01-02..04 PASS |
+| P00 scenario reconciliation | `docs/phase-evidence/P01/validation/P01_P00_SCENARIO_RECONCILIATION.csv`; 3 seeds + 6 fixtures = 9 PASS |
+| Completion report | `docs/phase-evidence/P01/P01_COMPLETION_REPORT.md` |
+| Gap register | `docs/gap-analysis/GAP_REGISTER.csv`; GAP-P01-05..11 closed, GAP-P01-01..04 and 12..14 retained with dispositions |
+| Customer validation queue | `docs/Customer_Validation_Queue/P01_Business_Questions.md`; CQ-P01-01..04 remain OPEN |
+| Repository accessibility | Public application and evidence repositories |
+| Owner / reviewer | **PENDING** independent review; no owner acceptance claimed |

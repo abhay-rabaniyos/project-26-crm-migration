@@ -1,0 +1,34 @@
+STEP created isolated PostgreSQL database p26_p01_restart_2963c1a7f5
+APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+APPLIED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf
+APPLIED 0003_authorization_integrity_guards 8e624be59f7db7a07e9ce25e0542734055baa865ad8a9241da8c4dc8e275f452
+migrations complete: 3 file(s)
+PASS clean migration applied 0001-0003: 3 migrations applied on clean PostgreSQL database
+SKIPPED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818
+SKIPPED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf
+SKIPPED 0003_authorization_integrity_guards 8e624be59f7db7a07e9ce25e0542734055baa865ad8a9241da8c4dc8e275f452
+migrations complete: 3 file(s)
+PASS repeat migration skipped all files: SKIPPED 0001/0002/0003; exit 0
+SCHEMA tables=10 constraints=77 triggers=7
+PASS database schema counts after 0003: {'tables': 10, 'constraints': 77, 'triggers': 7}
+STEP started API process pid=23608 port=52197
+PASS first API process healthy and scoped scenarios available: {'status': 200, 'scenario_count': 3}
+PASS analysis created before restart: {'status': 201, 'workflow_id': 'd6f8ceae-c621-48ed-856e-4e9699ee08fc'}
+PASS mapping draft created before restart: {'status': 201, 'draft_id': '6eea16bd-b941-48a3-b695-63b28191d327', 'artifact_sha256': 'cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057'}
+PASS independent approval created before restart: {'status': 201, 'approval_id': 'd4061a7d-e492-4652-b4a7-e9e69693f08a'}
+PASS project archived before restart: {'status': 200, 'project_status': 'ARCHIVED', 'version': 2}
+PASS audit recorded before restart: {'status': 200, 'actions': ['ADVISORY_ANALYSIS_RECORDED', 'MAPPING_DRAFT_CREATED', 'MAPPING_APPROVED', 'PROJECT_ARCHIVED']}
+PASS first API process stopped: {'old_pid': 23608, 'port_closed': True}
+STEP started fresh API process pid=26968 port=52197
+PASS fresh API process started on same database: {'old_pid': 23608, 'new_pid': 26968}
+PASS project lifecycle state retained after restart: {'status': 200, 'project_status': 'ARCHIVED', 'version': 2, 'archive_reason': 'Restart persistence check'}
+PASS workflow evidence retained after restart: {'status': 200, 'workflow_id': 'd6f8ceae-c621-48ed-856e-4e9699ee08fc', 'same_result': True}
+PASS approved draft retained after restart: {'status': 200, 'draft_status': 'APPROVED', 'artifact_sha256': 'cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057'}
+PASS scoped summary retained after restart: {'project_id': '20000000-0000-4000-8000-000000000001', 'status': 'ARCHIVED', 'workflow_run_count': 1, 'mapping_draft_count': 1, 'pending_draft_count': 0, 'approved_draft_count': 1, 'rejected_draft_count': 0, 'audit_event_count': 4}
+PASS audit retained after restart: {'status': 200, 'total': 4, 'actions': ['ADVISORY_ANALYSIS_RECORDED', 'MAPPING_DRAFT_CREATED', 'MAPPING_APPROVED', 'PROJECT_ARCHIVED']}
+PASS archived new-work denial retained after restart: {'status': 409, 'code': 'PROJECT_ARCHIVED'}
+PASS cross-tenant direct ID remains hidden after restart: {'status': 404}
+PASS legacy global audit remains disabled in enterprise mode: {'status': 403, 'code': 'LEGACY_SYNTHETIC_DEMO_DISABLED'}
+PASS database approval and draft binding retained after restart: {'approval': ('APPROVED', 'cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057'), 'draft': ('APPROVED', 'cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057')}
+RESULT actual API restart validation passed; wrote docs/phase-evidence/P01/validation/P01_RESTART_VALIDATION.json
+STEP dropped isolated database p26_p01_restart_2963c1a7f5

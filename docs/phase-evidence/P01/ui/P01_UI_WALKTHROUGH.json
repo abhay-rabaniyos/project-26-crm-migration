@@ -1,0 +1,126 @@
+{
+  "phase": "P01",
+  "browser": "Chrome via playwright-core",
+  "viewport": "1440x1000",
+  "app_url": "http://127.0.0.1:50930",
+  "api_url": "http://127.0.0.1:50929",
+  "steps": [
+    {
+      "step": "analyst_overview",
+      "status": "PASS",
+      "screenshot": "01_analyst_workspace_overview.png"
+    },
+    {
+      "step": "analyst_analysis_and_draft",
+      "status": "PASS",
+      "screenshot": "02_analyst_analysis_and_draft.png"
+    },
+    {
+      "step": "reviewer_approval_and_audit",
+      "status": "PASS",
+      "screenshot": "04_reviewer_audit_after_approval.png"
+    },
+    {
+      "step": "admin_archive_retained_evidence",
+      "status": "PASS",
+      "screenshot": "06_archived_retained_evidence.png"
+    },
+    {
+      "step": "admin_reopen",
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "step": "operator_readonly",
+      "status": "PASS",
+      "screenshot": "07_operator_readonly_active.png"
+    },
+    {
+      "step": "unassigned_admin_denied",
+      "status": "PASS",
+      "screenshot": "08_unassigned_admin_denied.png"
+    },
+    {
+      "step": "project_create",
+      "status": "PASS",
+      "screenshot": "09_project_create.png"
+    },
+    {
+      "step": "legacy_advisory_preserved",
+      "status": "PASS",
+      "screenshot": "10_legacy_advisory_preserved.png"
+    }
+  ],
+  "api_ui_parity": {
+    "initial_overview": {
+      "api_summary": {
+        "project_id": "20000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+        "workflow_run_count": 0,
+        "mapping_draft_count": 0,
+        "pending_draft_count": 0,
+        "approved_draft_count": 0,
+        "rejected_draft_count": 0,
+        "audit_event_count": 0
+      },
+      "ui_workflow_runs": 0,
+      "ui_audit_events": 0
+    },
+    "analysis_and_draft": {
+      "workflow_id": "3db768af-f809-44bf-ae77-7cf72416e6e1",
+      "workflow_status": "READY",
+      "route_name": "READY_CONTINUE",
+      "draft_id": "f5fe5177-fcef-4ffa-a6b2-ef174de51c03",
+      "draft_status": "DRAFT",
+      "artifact_sha256": "411fae6b6442d1b7cca25fde8911a24493665ced9b2eaa0d33677e02cf964986"
+    },
+    "review": {
+      "draft_status": "APPROVED",
+      "artifact_sha256": "411fae6b6442d1b7cca25fde8911a24493665ced9b2eaa0d33677e02cf964986",
+      "audit_total": 3,
+      "audit_actions": [
+        "ADVISORY_ANALYSIS_RECORDED",
+        "MAPPING_DRAFT_CREATED",
+        "MAPPING_APPROVED"
+      ],
+      "ui_audit_rows": 3
+    },
+    "archive": {
+      "status": "ARCHIVED",
+      "version": 2,
+      "archive_reason": "UI validation archive with retained evidence",
+      "workflow_run_count": 1
+    },
+    "reopen": {
+      "status": "ACTIVE",
+      "version": 3
+    },
+    "unassigned_admin": {
+      "code": "PROJECT_ASSIGNMENT_REQUIRED",
+      "shown": true
+    },
+    "project_create": {
+      "project_id": "0a9a8002-218c-4c1e-b265-8b3a8415029f",
+      "external_id": "ui-walkthrough-project",
+      "name": "UI Walkthrough Project"
+    },
+    "legacy_demo": {
+      "visible": true,
+      "separate_from_project_audit": true
+    }
+  },
+  "console_errors": [],
+  "expected_network_console_entries": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "expected_network_note": "Includes the intentional unassigned-admin 403 responses and browser favicon 404; no JavaScript page errors occurred.",
+  "ui_walkthrough_passed": true
+}

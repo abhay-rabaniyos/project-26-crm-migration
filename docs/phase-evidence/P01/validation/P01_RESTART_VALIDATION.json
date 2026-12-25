@@ -1,0 +1,193 @@
+{
+  "phase": "P01",
+  "database": "p26_p01_restart_2963c1a7f5",
+  "port": 52197,
+  "checks": [
+    {
+      "name": "clean migration applied 0001-0003",
+      "passed": true,
+      "detail": "3 migrations applied on clean PostgreSQL database"
+    },
+    {
+      "name": "repeat migration skipped all files",
+      "passed": true,
+      "detail": "SKIPPED 0001/0002/0003; exit 0"
+    },
+    {
+      "name": "database schema counts after 0003",
+      "passed": true,
+      "detail": {
+        "tables": 10,
+        "constraints": 77,
+        "triggers": 7
+      }
+    },
+    {
+      "name": "first API process healthy and scoped scenarios available",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "scenario_count": 3
+      }
+    },
+    {
+      "name": "analysis created before restart",
+      "passed": true,
+      "detail": {
+        "status": 201,
+        "workflow_id": "d6f8ceae-c621-48ed-856e-4e9699ee08fc"
+      }
+    },
+    {
+      "name": "mapping draft created before restart",
+      "passed": true,
+      "detail": {
+        "status": 201,
+        "draft_id": "6eea16bd-b941-48a3-b695-63b28191d327",
+        "artifact_sha256": "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+      }
+    },
+    {
+      "name": "independent approval created before restart",
+      "passed": true,
+      "detail": {
+        "status": 201,
+        "approval_id": "d4061a7d-e492-4652-b4a7-e9e69693f08a"
+      }
+    },
+    {
+      "name": "project archived before restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "project_status": "ARCHIVED",
+        "version": 2
+      }
+    },
+    {
+      "name": "audit recorded before restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "actions": [
+          "ADVISORY_ANALYSIS_RECORDED",
+          "MAPPING_DRAFT_CREATED",
+          "MAPPING_APPROVED",
+          "PROJECT_ARCHIVED"
+        ]
+      }
+    },
+    {
+      "name": "first API process stopped",
+      "passed": true,
+      "detail": {
+        "old_pid": 23608,
+        "port_closed": true
+      }
+    },
+    {
+      "name": "fresh API process started on same database",
+      "passed": true,
+      "detail": {
+        "old_pid": 23608,
+        "new_pid": 26968
+      }
+    },
+    {
+      "name": "project lifecycle state retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "project_status": "ARCHIVED",
+        "version": 2,
+        "archive_reason": "Restart persistence check"
+      }
+    },
+    {
+      "name": "workflow evidence retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "workflow_id": "d6f8ceae-c621-48ed-856e-4e9699ee08fc",
+        "same_result": true
+      }
+    },
+    {
+      "name": "approved draft retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "draft_status": "APPROVED",
+        "artifact_sha256": "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+      }
+    },
+    {
+      "name": "scoped summary retained after restart",
+      "passed": true,
+      "detail": {
+        "project_id": "20000000-0000-4000-8000-000000000001",
+        "status": "ARCHIVED",
+        "workflow_run_count": 1,
+        "mapping_draft_count": 1,
+        "pending_draft_count": 0,
+        "approved_draft_count": 1,
+        "rejected_draft_count": 0,
+        "audit_event_count": 4
+      }
+    },
+    {
+      "name": "audit retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "total": 4,
+        "actions": [
+          "ADVISORY_ANALYSIS_RECORDED",
+          "MAPPING_DRAFT_CREATED",
+          "MAPPING_APPROVED",
+          "PROJECT_ARCHIVED"
+        ]
+      }
+    },
+    {
+      "name": "archived new-work denial retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 409,
+        "code": "PROJECT_ARCHIVED"
+      }
+    },
+    {
+      "name": "cross-tenant direct ID remains hidden after restart",
+      "passed": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "name": "legacy global audit remains disabled in enterprise mode",
+      "passed": true,
+      "detail": {
+        "status": 403,
+        "code": "LEGACY_SYNTHETIC_DEMO_DISABLED"
+      }
+    },
+    {
+      "name": "database approval and draft binding retained after restart",
+      "passed": true,
+      "detail": {
+        "approval": [
+          "APPROVED",
+          "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+        ],
+        "draft": [
+          "APPROVED",
+          "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+        ]
+      }
+    }
+  ],
+  "passed": true,
+  "old_pid": 23608,
+  "new_pid": 26968
+}

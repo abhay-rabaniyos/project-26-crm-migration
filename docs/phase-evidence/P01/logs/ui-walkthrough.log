@@ -1,0 +1,26 @@
+UI VALIDATION database=p26_p01_ui_b8978ddabf backend_port=50929 frontend_port=50930
+MIGRATION APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818 | APPLIED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf | APPLIED 0003_authorization_integrity_guards 8e624be59f7db7a07e9ce25e0542734055baa865ad8a9241da8c4dc8e275f452 | migrations complete: 3 file(s)
+BACKEND ready pid=19112 url=http://127.0.0.1:50929
+FRONTEND ready pid=15952 url=http://127.0.0.1:50930
+STEP open project workspace as analyst
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\01_analyst_workspace_overview.png
+STEP analyst runs advisory analysis and creates mapping draft
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\02_analyst_analysis_and_draft.png
+STEP reviewer sees pending draft and approves with bound artifact
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\03_reviewer_pending_draft.png
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\04_reviewer_audit_after_approval.png
+STEP admin archives project and retained evidence stays visible
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\05_admin_lifecycle_active.png
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\06_archived_retained_evidence.png
+STEP admin reopens project
+STEP operator sees read-only workspace
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\07_operator_readonly_active.png
+STEP unassigned admin is denied project workspace
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\08_unassigned_admin_denied.png
+STEP admin creates a project from workspace
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\09_project_create.png
+STEP legacy AA008 advisory demo remains available separately
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\10_legacy_advisory_preserved.png
+RESULT UI walkthrough passed; wrote D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P01\ui\P01_UI_WALKTHROUGH.json
+UI RESULT passed=True steps=9 screenshots=10
+UI VALIDATION dropped database p26_p01_ui_b8978ddabf
