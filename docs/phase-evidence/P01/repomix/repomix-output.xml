@@ -52,6 +52,7 @@ backend/
         0001_tenant_membership_project_foundation.sql
         0002_project_workflow_approval_audit.sql
         0003_authorization_integrity_guards.sql
+        0004_mapping_submission_review_workflow.sql
       __init__.py
       connection.py
       migrate.py
@@ -691,6 +692,78 @@ CREATE TRIGGER approvals_require_active_project
 BEFORE INSERT ON approvals
 FOR EACH ROW
 EXECUTE FUNCTION p01_require_active_project_for_work();
+</file>
+
+<file path="backend/app/db/migrations/0004_mapping_submission_review_workflow.sql">
+-- P01 submission lifecycle: DRAFT -> IN_REVIEW -> APPROVED or REJECTED.
+-- A reviewer decision is only valid after the author submits the exact draft
+-- for review. The database guards enforce the same transition order for
+-- direct write paths that bypass the API service layer.
+
+ALTER TABLE mapping_drafts
+    DROP CONSTRAINT mapping_drafts_status_check;
+ALTER TABLE mapping_drafts
+    ADD CONSTRAINT mapping_drafts_status_check
+        CHECK (status IN ('DRAFT', 'IN_REVIEW', 'APPROVED', 'REJECTED'));
+
+CREATE OR REPLACE FUNCTION mapping_drafts_guard_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'mapping_drafts cannot be deleted';
+    END IF;
+    IF NEW.tenant_id <> OLD.tenant_id
+        OR NEW.project_id <> OLD.project_id
+        OR NEW.workflow_run_id <> OLD.workflow_run_id
+        OR NEW.author_membership_id <> OLD.author_membership_id
+        OR NEW.author_user_id <> OLD.author_user_id
+        OR NEW.artifact_sha256 <> OLD.artifact_sha256
+        OR NEW.created_at <> OLD.created_at THEN
+        RAISE EXCEPTION 'mapping_drafts identity and artifact fields are immutable';
+    END IF;
+    IF OLD.status = 'DRAFT' THEN
+        IF NEW.status <> 'IN_REVIEW' THEN
+            RAISE EXCEPTION 'mapping draft may only move from DRAFT to IN_REVIEW';
+        END IF;
+    ELSIF OLD.status = 'IN_REVIEW' THEN
+        IF NEW.status NOT IN ('APPROVED', 'REJECTED') THEN
+            RAISE EXCEPTION 'mapping draft in review may only move to APPROVED or REJECTED';
+        END IF;
+    ELSE
+        RAISE EXCEPTION 'finalized mapping draft is immutable';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- An approval record requires the draft to be submitted for review.
+CREATE FUNCTION approvals_require_draft_in_review()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    draft_state TEXT;
+BEGIN
+    SELECT status
+    INTO draft_state
+    FROM mapping_drafts
+    WHERE tenant_id = NEW.tenant_id
+      AND project_id = NEW.project_id
+      AND id = NEW.draft_id;
+
+    IF draft_state IS NOT NULL AND draft_state <> 'IN_REVIEW' THEN
+        RAISE EXCEPTION 'MAPPING_NOT_IN_REVIEW: approval requires a draft submitted for review';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER approvals_require_draft_in_review
+BEFORE INSERT ON approvals
+FOR EACH ROW
+EXECUTE FUNCTION approvals_require_draft_in_review();
 </file>
 
 <file path="backend/app/db/__init__.py">
@@ -2150,7 +2223,7 @@ class ProjectSummaryRepository:
                  WHERE tenant_id = %s AND project_id = %s) AS mapping_draft_count,
                 (SELECT COUNT(*) FROM mapping_drafts
                  WHERE tenant_id = %s AND project_id = %s
-                   AND status = 'DRAFT') AS pending_draft_count,
+                   AND status IN ('DRAFT', 'IN_REVIEW')) AS pending_draft_count,
                 (SELECT COUNT(*) FROM mapping_drafts
                  WHERE tenant_id = %s AND project_id = %s
                    AND status = 'APPROVED') AS approved_draft_count,
@@ -2774,6 +2847,28 @@ def get_mapping_draft(
     scope, settings = context
     with _connection(settings) as connection:
         draft = workspace.get_mapping_draft(
+            connection,
+            scope,
+            project_id,
+            draft_id,
+            correlation_id=_correlation_id(request),
+        )
+    return MappingDraftResponse.from_draft(draft)
+
+
+@router.post(
+    "/projects/{project_id}/mapping-drafts/{draft_id}/submit",
+    response_model=MappingDraftResponse,
+)
+def submit_mapping_draft(
+    project_id: UUID,
+    draft_id: UUID,
+    request: Request,
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> MappingDraftResponse:
+    scope, settings = context
+    with _connection(settings) as connection:
+        draft = workspace.submit_mapping_draft(
             connection,
             scope,
             project_id,
@@ -4900,6 +4995,103 @@ def get_mapping_draft(
     return draft
 
 
+def submit_mapping_draft(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    draft_id: UUID,
+    *,
+    correlation_id: str | None = None,
+) -> MappingDraft:
+    """Author submits their DRAFT mapping draft for independent review."""
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="MAPPING_DRAFT_SUBMIT",
+        allowed_roles={"ANALYST"},
+        require_active=True,
+        correlation_id=correlation_id,
+    )
+    repository = WorkflowRepository(connection)
+    denied_reason: str | None = None
+    try:
+        with connection.transaction():
+            _lock_active_project(connection, scope, project_id)
+            draft = repository.get_draft(
+                scope,
+                project_id,
+                draft_id,
+                for_update=True,
+            )
+            if draft is None:
+                raise ApiError(
+                    404,
+                    "MAPPING_DRAFT_NOT_FOUND",
+                    "Mapping draft was not found.",
+                )
+            if draft.author_user_id != scope.user_id:
+                denied_reason = "MAPPING_DRAFT_NOT_AUTHOR"
+                raise ApiError(
+                    403,
+                    "MAPPING_DRAFT_NOT_AUTHOR",
+                    "Only the draft author can submit it for review.",
+                )
+            if draft.status == "IN_REVIEW":
+                denied_reason = "MAPPING_ALREADY_SUBMITTED"
+                raise ApiError(
+                    409,
+                    "MAPPING_ALREADY_SUBMITTED",
+                    "The mapping draft is already submitted for review.",
+                )
+            if draft.status in ("APPROVED", "REJECTED"):
+                denied_reason = "MAPPING_ALREADY_DECIDED"
+                raise ApiError(
+                    409,
+                    "MAPPING_ALREADY_DECIDED",
+                    "The mapping draft already has a final decision.",
+                )
+            submitted = repository.set_draft_status(
+                scope,
+                project_id,
+                draft_id,
+                "IN_REVIEW",
+            )
+            _audit(
+                connection,
+                scope,
+                project_id,
+                action="MAPPING_DRAFT_SUBMITTED",
+                entity_type="MAPPING_DRAFT",
+                entity_id=draft_id,
+                correlation_id=correlation_id,
+                metadata={
+                    "draft_id": draft_id,
+                    "artifact_sha256": submitted.artifact_sha256,
+                    "status": submitted.status,
+                    "author_user_id": submitted.author_user_id,
+                },
+            )
+            return submitted
+    except ApiError as exc:
+        if denied_reason is None and exc.code == "PROJECT_ARCHIVED":
+            denied_reason = "PROJECT_ARCHIVED"
+        if denied_reason is not None:
+            record_audit_event(
+                connection,
+                tenant_id=scope.tenant_id,
+                project_id=project_id,
+                actor_user_id=scope.user_id,
+                actor_membership_id=scope.membership_id,
+                action="MAPPING_SUBMISSION_DENIED",
+                entity_type="MAPPING_DRAFT",
+                entity_id=draft_id,
+                correlation_id=correlation_id,
+                metadata={"reason_code": denied_reason},
+            )
+        raise
+
+
 def decide_mapping_draft(
     connection: psycopg.Connection,
     scope: ScopeContext,
@@ -4945,7 +5137,14 @@ def decide_mapping_draft(
                     "SELF_APPROVAL_FORBIDDEN",
                     "A reviewer cannot decide on their own mapping draft.",
                 )
-            if draft.status != "DRAFT":
+            if draft.status == "DRAFT":
+                denied_reason = "MAPPING_NOT_IN_REVIEW"
+                raise ApiError(
+                    409,
+                    "MAPPING_NOT_IN_REVIEW",
+                    "The mapping draft must be submitted for review before a decision.",
+                )
+            if draft.status != "IN_REVIEW":
                 denied_reason = "MAPPING_ALREADY_DECIDED"
                 raise ApiError(
                     409,
@@ -6440,6 +6639,12 @@ def test_stale_artifact_digest_is_rejected_and_audited(
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
 
     response = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
@@ -6470,7 +6675,7 @@ def test_stale_artifact_digest_is_rejected_and_audited(
             (ALPHA_PROJECT,),
         ).fetchone()
     assert approval_count == 0
-    assert status == "DRAFT"
+    assert status == "IN_REVIEW"
     assert audit is not None
     assert audit[1]["reason_code"] == "STALE_MAPPING_ARTIFACT"
 
@@ -6481,6 +6686,11 @@ def test_direct_database_rejects_identity_and_artifact_mismatches(
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
 
     with psycopg.connect(seeded_database_url) as connection:
         run_id = connection.execute(
@@ -6664,6 +6874,12 @@ def test_concurrent_approvals_allow_exactly_one_final_decision(
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
     barrier = Barrier(2)
 
     def approve():
@@ -6705,12 +6921,140 @@ def test_concurrent_approvals_allow_exactly_one_final_decision(
     assert audit_actions.count("MAPPING_APPROVAL_DENIED") >= 1
 
 
+def test_submission_transition_controls_reviewer_decision(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    analysis = _analyze(seeded_database_url)
+    draft = _draft(analysis["workflow_id"])
+
+    premature = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json=_approval_body(draft, reason="Decision before submission"),
+    )
+    assert premature.status_code == 409
+    assert premature.json()["error"]["code"] == "MAPPING_NOT_IN_REVIEW"
+
+    reviewer_submit = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_REVIEWER},
+    )
+    assert reviewer_submit.status_code == 403
+    assert reviewer_submit.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
+    assert submitted.json()["artifact_sha256"] == draft["artifact_sha256"]
+
+    duplicate_submit = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert duplicate_submit.status_code == 409
+    assert duplicate_submit.json()["error"]["code"] == "MAPPING_ALREADY_SUBMITTED"
+
+    approved = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json=_approval_body(draft),
+    )
+    assert approved.status_code == 201
+
+    submit_after_decision = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submit_after_decision.status_code == 409
+    assert submit_after_decision.json()["error"]["code"] == "MAPPING_ALREADY_DECIDED"
+
+    with psycopg.connect(seeded_database_url) as connection:
+        draft_status = connection.execute(
+            "SELECT status FROM mapping_drafts WHERE id = %s",
+            (draft["id"],),
+        ).fetchone()[0]
+        approval_count = connection.execute(
+            "SELECT COUNT(*) FROM approvals WHERE draft_id = %s",
+            (draft["id"],),
+        ).fetchone()[0]
+        actions = [
+            row[0]
+            for row in connection.execute(
+                "SELECT action FROM audit_events WHERE project_id = %s",
+                (ALPHA_PROJECT,),
+            ).fetchall()
+        ]
+    assert draft_status == "APPROVED"
+    assert approval_count == 1
+    assert "MAPPING_DRAFT_SUBMITTED" in actions
+    assert "MAPPING_SUBMISSION_DENIED" in actions
+    assert actions.count("MAPPING_APPROVAL_DENIED") >= 1
+
+
+def test_direct_database_enforces_submission_transition(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    analysis = _analyze(seeded_database_url)
+    draft = _draft(analysis["workflow_id"])
+
+    with psycopg.connect(seeded_database_url) as connection:
+        with pytest.raises(psycopg.errors.RaiseException, match="DRAFT to IN_REVIEW"):
+            connection.execute(
+                "UPDATE mapping_drafts SET status = 'APPROVED' WHERE id = %s",
+                (draft["id"],),
+            )
+        connection.rollback()
+
+        with pytest.raises(psycopg.errors.RaiseException, match="MAPPING_NOT_IN_REVIEW"):
+            connection.execute(
+                """
+                INSERT INTO approvals (
+                    tenant_id, project_id, draft_id, artifact_sha256,
+                    author_user_id, approver_membership_id, approver_user_id,
+                    decision, reason
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'APPROVED', 'Direct write')
+                """,
+                (
+                    ALPHA_TENANT,
+                    ALPHA_PROJECT,
+                    draft["id"],
+                    draft["artifact_sha256"],
+                    ALPHA_ANALYST_USER,
+                    ALPHA_REVIEWER_MEMBERSHIP,
+                    ALPHA_REVIEWER_USER,
+                ),
+            )
+        connection.rollback()
+
+        connection.execute(
+            "UPDATE mapping_drafts SET status = 'IN_REVIEW' WHERE id = %s",
+            (draft["id"],),
+        )
+        with pytest.raises(psycopg.errors.RaiseException, match="APPROVED or REJECTED"):
+            connection.execute(
+                "UPDATE mapping_drafts SET status = 'DRAFT' WHERE id = %s",
+                (draft["id"],),
+            )
+        connection.rollback()
+
+
 def test_evidence_and_decisions_are_immutable_through_direct_database_writes(
     monkeypatch, seeded_database_url
 ):
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
@@ -6933,6 +7277,12 @@ def test_scope_direct_id_list_read_and_mutation_isolation(
     )
     assert draft.status_code == 201
     draft_body = draft.json()
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_body['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_body['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
@@ -7477,8 +7827,9 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0001_tenant_membership_project_foundation",
         "0002_project_workflow_approval_audit",
         "0003_authorization_integrity_guards",
+        "0004_mapping_submission_review_workflow",
     ]
-    assert [row["status"] for row in first] == ["applied", "applied", "applied"]
+    assert [row["status"] for row in first] == ["applied", "applied", "applied", "applied"]
     assert all(row["checksum"] for row in first)
 
     with psycopg.connect(url) as connection:
@@ -7551,10 +7902,16 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "workflow_runs_require_active_project",
         "mapping_drafts_require_active_project",
         "approvals_require_active_project",
+        "approvals_require_draft_in_review",
     } <= triggers
 
     second = apply_migrations(url)
-    assert [row["status"] for row in second] == ["skipped", "skipped", "skipped"]
+    assert [row["status"] for row in second] == [
+        "skipped",
+        "skipped",
+        "skipped",
+        "skipped",
+    ]
 
 
 def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_path):
@@ -7574,7 +7931,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 3
+    assert count == 4
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):
@@ -8043,6 +8400,13 @@ def _draft(database_url, workflow_id, subject=ALPHA_ANALYST, project_id=ALPHA_PR
     )
 
 
+def _submit(draft_id, subject=ALPHA_ANALYST, project_id=ALPHA_PROJECT):
+    return client.post(
+        f"/api/v1/projects/{project_id}/mapping-drafts/{draft_id}/submit",
+        headers={HEADER: subject},
+    )
+
+
 def test_analyst_can_draft_but_cannot_approve(monkeypatch, seeded_database_url):
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
@@ -8085,6 +8449,9 @@ def test_reviewer_can_approve_another_users_mapping_draft(
     _enable(monkeypatch, seeded_database_url)
     workflow_id = _analyze(seeded_database_url).json()["workflow_id"]
     draft = _draft(seeded_database_url, workflow_id).json()
+    submitted = _submit(draft["id"])
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
 
     approved = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
@@ -8151,6 +8518,9 @@ def test_reviewer_cannot_approve_own_draft(monkeypatch, seeded_database_url):
     draft = _draft(
         seeded_database_url, workflow_id, subject=ALPHA_REVIEWER
     ).json()
+    submitted = _submit(draft["id"], subject=ALPHA_REVIEWER)
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
 
     with psycopg.connect(seeded_database_url, autocommit=True) as connection:
         connection.execute(
@@ -8180,7 +8550,7 @@ def test_reviewer_cannot_approve_own_draft(monkeypatch, seeded_database_url):
             "SELECT status FROM mapping_drafts WHERE id = %s",
             (draft["id"],),
         ).fetchone()[0]
-    assert status == "DRAFT"
+    assert status == "IN_REVIEW"
 
 
 def test_operator_cannot_approve_any_run_including_own(monkeypatch, seeded_database_url):
@@ -8310,6 +8680,7 @@ def test_reviewer_rejection_requires_reason_and_is_final(monkeypatch, seeded_dat
     _enable(monkeypatch, seeded_database_url)
     workflow_id = _analyze(seeded_database_url).json()["workflow_id"]
     draft = _draft(seeded_database_url, workflow_id).json()
+    assert _submit(draft["id"]).status_code == 200
 
     missing_reason = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
@@ -8420,6 +8791,11 @@ def _approved_draft(database_url):
         json={"workflow_id": workflow_id},
     )
     assert draft.status_code == 201
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft.json()['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft.json()['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
@@ -8617,6 +8993,12 @@ def test_archive_blocks_reviewer_decision(monkeypatch, seeded_database_url):
         headers={HEADER: ALPHA_ANALYST},
         json={"workflow_id": analysis["workflow_id"]},
     ).json()
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
     client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/archive",
         headers={HEADER: ALPHA_ADMIN},
@@ -8704,6 +9086,11 @@ def test_audit_redacts_secret_values_and_is_tenant_scoped(
         headers={HEADER: ALPHA_ANALYST},
         json={"workflow_id": analysis.json()["workflow_id"]},
     ).json()
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
@@ -10122,7 +10509,7 @@ export type MappingDraft = {
   author_membership_id: string;
   author_user_id: string;
   artifact_sha256: string;
-  status: 'DRAFT' | 'APPROVED' | 'REJECTED';
+  status: 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED';
   created_at: string;
   updated_at: string;
 };
@@ -10256,6 +10643,17 @@ export const createProjectDraft = (
     { method: 'POST', body: JSON.stringify({ workflow_id: workflowId }) },
   );
 
+export const submitProjectDraft = (
+  subject: string,
+  projectId: string,
+  draftId: string,
+) =>
+  scopedRequest<MappingDraft>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-drafts/${draftId}/submit`,
+    { method: 'POST' },
+  );
+
 export const decideProjectDraft = (
   subject: string,
   projectId: string,
@@ -10318,6 +10716,7 @@ import {
   ProjectSummary,
   reopenProject,
   runProjectAnalysis,
+  submitProjectDraft,
   AuditEvent,
   MappingDraft,
   WorkflowRun,
@@ -10550,7 +10949,25 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
     try {
       const created = await createProjectDraft(subject, selectedProject.id, workflowId);
       setNotice(
-        `Mapping draft ${shortId(created.id)} created for review with artifact ${shortId(created.artifact_sha256)}.`,
+        `Mapping draft ${shortId(created.id)} created as DRAFT with artifact ${shortId(created.artifact_sha256)}. Submit it for review when ready.`,
+      );
+      refreshProject();
+    } catch (cause) {
+      setPageError(messageOf(cause));
+    } finally {
+      setActionBusy('');
+    }
+  };
+
+  const submitDraft = async (draft: MappingDraft) => {
+    if (!selectedProject || !canAnalyze) return;
+    setActionBusy(`submit:${draft.id}`);
+    setPageError('');
+    setNotice('');
+    try {
+      const submitted = await submitProjectDraft(subject, selectedProject.id, draft.id);
+      setNotice(
+        `Mapping draft ${shortId(submitted.id)} submitted for review with artifact ${shortId(submitted.artifact_sha256)}.`,
       );
       refreshProject();
     } catch (cause) {
@@ -10892,8 +11309,11 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
             <div className="p01-list">
               {[...drafts].reverse().map((draft) => {
                 const ownDraft = draft.author_user_id === me.user_id;
-                const pending = draft.status === 'DRAFT';
-                const canDecide = Boolean(canReview) && pending && !ownDraft;
+                const isDraft = draft.status === 'DRAFT';
+                const inReview = draft.status === 'IN_REVIEW';
+                const activeProject = selectedProject.status === 'ACTIVE';
+                const canSubmit = Boolean(canAnalyze) && isDraft && ownDraft && activeProject;
+                const canDecide = Boolean(canReview) && inReview && !ownDraft;
                 const reason = reviewReasons[draft.id] ?? '';
                 return (
                   <article className="p01-item" key={draft.id} data-testid={`draft-${draft.id}`}>
@@ -10910,17 +11330,44 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                       <span>Author user</span>
                       <code>{draft.author_user_id}</code>
                     </div>
-                    {pending && selectedProject.status === 'ARCHIVED' && (
+                    {isDraft && !activeProject && (
+                      <div className="p01-muted-note">
+                        Archived project: this draft cannot be submitted for review.
+                      </div>
+                    )}
+                    {canSubmit && (
+                      <div className="p01-button-row">
+                        <button
+                          data-testid={`submit-draft-${draft.id}`}
+                          className="p01-primary-button"
+                          disabled={Boolean(actionBusy)}
+                          onClick={() => submitDraft(draft)}
+                        >
+                          {actionBusy === `submit:${draft.id}` ? 'Submitting…' : 'Submit for review'}
+                        </button>
+                      </div>
+                    )}
+                    {isDraft && activeProject && ownDraft && !canAnalyze && (
+                      <div className="p01-muted-note">
+                        Only an ANALYST membership with an ANALYST project grant can submit this draft.
+                      </div>
+                    )}
+                    {isDraft && activeProject && !ownDraft && (
+                      <div className="p01-muted-note">
+                        This draft is not submitted for review yet. The author must submit it first.
+                      </div>
+                    )}
+                    {inReview && !activeProject && (
                       <div className="p01-muted-note">
                         Archived project: reviewer decisions are blocked.
                       </div>
                     )}
-                    {pending && selectedProject.status === 'ACTIVE' && ownDraft && (
+                    {inReview && activeProject && ownDraft && (
                       <div className="p01-muted-note">
                         You authored this draft. Reviewer independence blocks a self-decision.
                       </div>
                     )}
-                    {pending && selectedProject.status === 'ACTIVE' && !canReview && !ownDraft && (
+                    {inReview && activeProject && !canReview && !ownDraft && (
                       <div className="p01-muted-note">
                         Read-only view. Only a REVIEWER membership with a REVIEWER project grant can decide.
                       </div>
@@ -13080,13 +13527,13 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 
 | Area | Implementation |
 | --- | --- |
-| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0003` and a SHA-256 checksum ledger. |
+| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0004` and a SHA-256 checksum ledger. |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 and the accepted LangGraph advisory workflow. |
 | Frontend | React, TypeScript and Vite. Includes the P01 project workspace and the separate legacy AA008 demo view. |
 | Identity | Development-only synthetic identity header `X-Synthetic-User-Subject`. Production authentication is not implemented. |
 | Tenant scope | Every scoped query applies the resolved `tenant_id`. Project resources also apply `project_id`. |
 | Authorization | Explicit `project_grants` row required for every project action. ADMIN does not bypass assignment. |
-| Reviewer independence | ANALYST creates drafts. REVIEWER decides drafts with a different user identity. Self-approval and duplicate decisions are denied. |
+| Review submission | ANALYST authors create a `DRAFT` and submit it to `IN_REVIEW`. REVIEWER with a different user identity then approves or rejects the submitted draft. Decisions before submission, self-approval and duplicate decisions are denied. |
 | Lifecycle | ADMIN with ADMIN project grant archives and reopens projects with a required reason. Archived projects block new work and keep evidence readable. |
 | Persistent evidence | `workflow_runs`, `mapping_drafts`, `approvals` and `audit_events` are stored in PostgreSQL. |
 | Audit | Project-scoped append-only PostgreSQL audit history. Secret values are redacted. Legacy global audit stays separate. |
@@ -13106,7 +13553,9 @@ Migration `0003_authorization_integrity_guards.sql` adds:
 - Terminal draft state guards.
 - Database guards that reject new work when the owning project is archived.
 
-After all three migrations, PostgreSQL has 10 public tables, 77 constraints and 7 application triggers.
+Migration `0004_mapping_submission_review_workflow.sql` adds the explicit `IN_REVIEW` state. The database guards allow only `DRAFT -> IN_REVIEW -> APPROVED or REJECTED`, and approvals require a draft in `IN_REVIEW`.
+
+After all four migrations, PostgreSQL has 10 public tables, 77 constraints and 8 application triggers.
 
 ## PostgreSQL setup and migrations
 

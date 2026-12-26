@@ -2,8 +2,8 @@
   "phase": "P01",
   "browser": "Chrome via playwright-core",
   "viewport": "1440x1000",
-  "app_url": "http://127.0.0.1:50930",
-  "api_url": "http://127.0.0.1:50929",
+  "app_url": "http://127.0.0.1:64460",
+  "api_url": "http://127.0.0.1:64459",
   "steps": [
     {
       "step": "analyst_overview",
@@ -67,23 +67,28 @@
       "ui_audit_events": 0
     },
     "analysis_and_draft": {
-      "workflow_id": "3db768af-f809-44bf-ae77-7cf72416e6e1",
+      "workflow_id": "73995f2b-c8d2-47cd-99bc-c9471a8dadfa",
       "workflow_status": "READY",
       "route_name": "READY_CONTINUE",
-      "draft_id": "f5fe5177-fcef-4ffa-a6b2-ef174de51c03",
+      "draft_id": "af724577-9ebc-4964-873a-83405e87f74d",
       "draft_status": "DRAFT",
-      "artifact_sha256": "411fae6b6442d1b7cca25fde8911a24493665ced9b2eaa0d33677e02cf964986"
+      "artifact_sha256": "736e38a3f5f64c0d885a65c2aa35b962984c5d4583b03bbab02ba167570da837"
+    },
+    "submission": {
+      "draft_status": "IN_REVIEW",
+      "artifact_sha256": "736e38a3f5f64c0d885a65c2aa35b962984c5d4583b03bbab02ba167570da837"
     },
     "review": {
       "draft_status": "APPROVED",
-      "artifact_sha256": "411fae6b6442d1b7cca25fde8911a24493665ced9b2eaa0d33677e02cf964986",
-      "audit_total": 3,
+      "artifact_sha256": "736e38a3f5f64c0d885a65c2aa35b962984c5d4583b03bbab02ba167570da837",
+      "audit_total": 4,
       "audit_actions": [
         "ADVISORY_ANALYSIS_RECORDED",
         "MAPPING_DRAFT_CREATED",
+        "MAPPING_DRAFT_SUBMITTED",
         "MAPPING_APPROVED"
       ],
-      "ui_audit_rows": 3
+      "ui_audit_rows": 4
     },
     "archive": {
       "status": "ARCHIVED",
@@ -100,7 +105,7 @@
       "shown": true
     },
     "project_create": {
-      "project_id": "0a9a8002-218c-4c1e-b265-8b3a8415029f",
+      "project_id": "efb8c523-9725-4c71-8a57-6c3ddaff1482",
       "external_id": "ui-walkthrough-project",
       "name": "UI Walkthrough Project"
     },

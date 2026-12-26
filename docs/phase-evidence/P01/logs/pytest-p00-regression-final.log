@@ -1,5 +1,3 @@
-tested_commit=4b86535edd1ab49f658f64d6d65ba7332925d967
-suite=accepted P00 backend regression files
 .................................                                        [100%]
 ============================== warnings summary ===============================
 ..\.venv\Lib\site-packages\starlette\testclient.py:37
@@ -7,4 +5,4 @@ suite=accepted P00 backend regression files
     _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-33 passed, 1 warning in 1.58s
+33 passed, 1 warning in 1.57s

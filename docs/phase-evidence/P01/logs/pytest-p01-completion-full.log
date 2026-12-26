@@ -1,12 +1,9 @@
-tested_commit=4b86535edd1ab49f658f64d6d65ba7332925d967
-environment=PostgreSQL 16.16 real local Compose service
-command=P01_TEST_DATABASE_URL=... python -m pytest -q
-........................................................................ [ 75%]
-.......................                                                  [100%]
+........................................................................ [ 74%]
+.........................                                                [100%]
 ============================== warnings summary ===============================
 ..\.venv\Lib\site-packages\starlette\testclient.py:37
   D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
     _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-95 passed, 1 warning in 22.05s
+97 passed, 1 warning in 25.34s

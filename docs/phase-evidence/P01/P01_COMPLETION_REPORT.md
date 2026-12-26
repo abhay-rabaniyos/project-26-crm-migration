@@ -1,6 +1,8 @@
 # Project 26 — P01 Completion Report
 
-Prepared: 2026-12-25. Phase: P01 (R01-01..R01-04; V01-01..V01-04).
+Prepared: 2026-12-25. Updated: 2026-12-26 (P01 submission-workflow correction,
+tested commit `0cb1818f4f9776ee24d38a1d30ff340d926ab9e4`). Phase: P01
+(R01-01..R01-04; V01-01..V01-04).
 This report is the consolidated developer completion submission for independent
 review. It does **not** claim owner acceptance and does **not** authorize P02.
 
@@ -16,11 +18,12 @@ review. It does **not** claim owner acceptance and does **not** authorize P02.
 | W01 tested commit | `2ba9cbb4f8363f8ad383df2405bcb662642904dd` |
 | Previous P01 backend tested commit | `9948fb2f41713a500e2f1a8ff59b17b18d70be67` |
 | Previous application main | `d7bfbf3d014380ae144d3e2b7cec5e76a25d452b` |
-| **Final exact tested implementation commit** | `4b86535edd1ab49f658f64d6d65ba7332925d967` |
+| Previous tested implementation commit | `4b86535edd1ab49f658f64d6d65ba7332925d967` |
+| **Final exact tested implementation commit** | `0cb1818f4f9776ee24d38a1d30ff340d926ab9e4` (adds migration `0004` and the explicit draft submission workflow) |
 | Evidence repository commit | Recorded in the final P01 GitHub submission comment after push |
-| Application main / merge commit | Docs-only evidence commit after tested commit `4b86535`; exact SHA recorded in the final GitHub submission comment |
-| Source comparison (start to tested) | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea...4b86535edd1ab49f658f64d6d65ba7332925d967 |
-| Source comparison (previous tested to final tested) | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/9948fb2f41713a500e2f1a8ff59b17b18d70be67...4b86535edd1ab49f658f64d6d65ba7332925d967 |
+| Application main / merge commit | Docs-only evidence commit after tested commit `0cb1818`; exact SHA recorded in the final GitHub submission comment |
+| Source comparison (start to tested) | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea...0cb1818f4f9776ee24d38a1d30ff340d926ab9e4 |
+| Source comparison (previous tested to final tested) | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/4b86535edd1ab49f658f64d6d65ba7332925d967...0cb1818f4f9776ee24d38a1d30ff340d926ab9e4 |
 
 The exact tested commit contains all runtime, migration, test, frontend and
 README changes. Later commits in the application repository are documentation
@@ -48,7 +51,7 @@ and evidence only and are listed in the final comment.
 ### W01 — Tenant, membership and scoped projects
 
 - PostgreSQL connection management, versioned migration runner and checksum
-  ledger (migrations `0001`, `0002`, `0003`).
+  ledger (migrations `0001` to `0004`).
 - Tenant, user, membership, project and project grant persistence with composite
   tenant/project/membership constraints.
 - Tenant-scoped project repository and API. Explicit project grant enforcement.
@@ -62,8 +65,15 @@ and evidence only and are listed in the final comment.
 
 - Project access resolves tenant, active membership and explicit grant. ADMIN
   has no implicit bypass.
-- ANALYST creates advisory analyses and drafts. REVIEWER decides another user's
-  draft. OPERATOR and ADMIN cannot approve. Self-approval is denied.
+- ANALYST creates advisory analyses and drafts, then submits the authored
+  draft to `IN_REVIEW`. REVIEWER decides another user's submitted draft.
+  OPERATOR and ADMIN cannot approve. Self-approval is denied.
+- Migration `0004` adds the explicit `DRAFT -> IN_REVIEW -> APPROVED or
+  REJECTED` lifecycle. `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/submit`
+  is author-only (`403 MAPPING_DRAFT_NOT_AUTHOR` otherwise); a decision before
+  submission returns `409 MAPPING_NOT_IN_REVIEW`; a repeat submit returns
+  `409 MAPPING_ALREADY_SUBMITTED`; direct database transitions outside the
+  guarded order are rejected by triggers.
 - Approval API requires the exact current `artifact_sha256`; stale values return
   `409 STALE_MAPPING_ARTIFACT` and the denial is audited.
 - Concurrency protection allows exactly one final decision.
@@ -160,8 +170,8 @@ Tests and docs:
 ## D. Validation results
 
 Environment: Windows 11, Git Bash, Python 3.12.10, Node 20.20.0, npm 10.8.2,
-PostgreSQL 16.16 (`postgres:16-alpine`), real local Compose database, date
-2026-12-25.
+PostgreSQL 16.16 (`postgres:16-alpine`), real local Compose database, dates
+2026-12-25 and 2026-12-26 (submission-workflow rerun at tested commit `0cb1818`).
 
 | Validation | Status | Result |
 | --- | --- | --- |
@@ -174,11 +184,11 @@ PostgreSQL 16.16 (`postgres:16-alpine`), real local Compose database, date
 
 | Check | Command | Exit | Result |
 | --- | --- | --- | --- |
-| Full backend suite at tested commit | `set -a; source .env; set +a; cd backend && P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q` | 0 | **95 passed, 1 warning in 22.05s** |
-| P00 backend regression | `cd backend && ../.venv/Scripts/python.exe -m pytest -q tests/test_migration_workflow.py tests/test_llm_service.py` | 0 | **33 passed, 1 warning in 1.58s** |
-| Frontend build | `cd frontend && npm run build` | 0 | `tsc && vite build` succeeded in 161ms |
-| Actual process restart and clean migration | `set -a; source .env; set +a; .venv/Scripts/python.exe docs/phase-evidence/P01/scripts/p01_restart_validation.py` | 0 | Clean apply 0001-0003, repeat SKIPPED, schema 10 tables / 77 constraints / 7 triggers, fresh process retained state/evidence/approval/audit |
-| Browser walkthrough | `PLAYWRIGHT_CORE=... .venv/Scripts/python.exe docs/phase-evidence/P01/scripts/p01_ui_validation.py` | 0 | 9 steps PASS, 10 screenshots, 0 JS console errors |
+| Full backend suite at tested commit | `set -a; source .env; set +a; cd backend && P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q` | 0 | **97 passed, 1 warning in 25.34s** |
+| P00 backend regression | `cd backend && ../.venv/Scripts/python.exe -m pytest -q tests/test_migration_workflow.py tests/test_llm_service.py` | 0 | **33 passed, 1 warning in 1.57s** |
+| Frontend build | `cd frontend && npm run build` | 0 | `tsc && vite build` succeeded in 163ms |
+| Actual process restart and clean migration | `set -a; source .env; set +a; .venv/Scripts/python.exe docs/phase-evidence/P01/scripts/p01_restart_validation.py` | 0 | Clean apply 0001-0004, repeat SKIPPED, schema 10 tables / 77 constraints / 8 triggers, fresh process retained state/evidence/approval/audit |
+| Browser walkthrough | `PLAYWRIGHT_CORE=... .venv/Scripts/python.exe docs/phase-evidence/P01/scripts/p01_ui_validation.py` | 0 | 9 steps PASS, 10 screenshots, 0 JS console errors, includes UI submit-for-review step |
 
 Evidence files:
 
@@ -195,32 +205,39 @@ Evidence files:
 ### Migration evidence
 
 - Clean database: migration `0001` applied (checksum `5728b4af...`), `0002`
-  applied (`dd6b6acb...`), `0003` applied (`8e624be5...`).
-- Repeat execution: all three SKIPPED, exit 0.
-- Schema after 0003: 10 public tables, 77 constraints, 7 triggers.
+  applied (`dd6b6acb...`), `0003` applied (`8e624be5...`), `0004` applied
+  (`23bcc7a8...`).
+- Repeat execution: all four SKIPPED, exit 0.
+- Schema after 0004: 10 public tables, 77 constraints, 8 triggers, including
+  `approvals_require_draft_in_review`.
 - Migration runner rejects changed checksums and missing applied files.
 
 ### Actual restart evidence
 
 `validation/P01_RESTART_VALIDATION.json` records a real Uvicorn process on a
 bench port with an isolated PostgreSQL database. Before restart it created an
-analysis, mapping draft, independent approval and archive. After stopping the
-process and closing its port, a fresh process returned the archived project,
-retained workflow run, approved draft and matching approval artifact digest,
-summary with 1 workflow / 1 approved draft / 4 audit events, retained audit
-actions, archived new-work denial, cross-tenant hidden project, disabled legacy
-audit and matching database approval/draft digest. All checks passed.
+analysis, mapping draft, submitted the draft for review, independent approval
+and archive. After stopping the process and closing its port, a fresh process
+returned the archived project, retained workflow run, approved draft and
+matching approval artifact digest, summary with 1 workflow / 1 approved draft /
+5 audit events, retained audit actions, archived new-work denial, cross-tenant
+hidden project, disabled legacy audit and matching database approval/draft
+digest. All checks passed.
 
 ### Positive, negative, bypass and concurrency evidence
 
-- Positive: authorized analyst analysis/draft, reviewer approval, admin
-  archive/reopen/create, operator read-only, project summary/audit.
+- Positive: authorized analyst analysis/draft and submit-for-review, reviewer
+  approval, admin archive/reopen/create, operator read-only, project
+  summary/audit.
 - Negative: unassigned project access, ADMIN non-bypass, analyst/operator
-  approval, self-approval, stale artifact, archived work, invalid transition,
-  blank lifecycle reason, disabled membership, missing identity, invalid
-  tenant selection, cross-tenant IDs.
-- Bypass: direct SQL identity/artifact/immutability/archived-project inserts and
-  service forged-scope mismatch are rejected.
+  approval, non-author submit, decision before submission
+  (`MAPPING_NOT_IN_REVIEW`), duplicate submit (`MAPPING_ALREADY_SUBMITTED`),
+  self-approval, stale artifact, archived work, invalid transition, blank
+  lifecycle reason, disabled membership, missing identity, invalid tenant
+  selection, cross-tenant IDs.
+- Bypass: direct SQL identity/artifact/immutability/archived-project inserts,
+  invalid draft status transitions and service forged-scope mismatch are
+  rejected.
 - Concurrency: concurrent approvals yield exactly one final decision; concurrent
   archive attempts yield one transition; concurrent reopen attempts yield one
   transition; archive wins over in-flight analysis without adding evidence.
@@ -257,13 +274,15 @@ Screenshots in `docs/phase-evidence/P01/ui/`:
 9. `09_project_create.png` — created project `ui-walkthrough-project`.
 10. `10_legacy_advisory_preserved.png` — legacy AA008 advisory demo visible separately.
 
-Walkthrough details: 9 steps passed; viewport 1440x1000; no JavaScript page
-errors; expected browser network console entries were intentional unassigned
-ADMIN 403 responses and a favicon 404. `P01_UI_WALKTHROUGH.json` records API-UI
-parity: initial summary 0 workflows / 0 audit; analysis READY / READY_CONTINUE;
-draft DRAFT then APPROVED with same artifact digest; reviewer audit total 3;
-archive v2; reopen v3; unassigned admin denial shown; project create matched API;
-legacy demo separate from project audit.
+Walkthrough details (recaptured 2026-12-26 at tested commit `0cb1818`): 9 steps
+passed; viewport 1440x1000; no JavaScript page errors; expected browser network
+console entries were intentional unassigned ADMIN 403 responses and a favicon
+404. `P01_UI_WALKTHROUGH.json` records API-UI parity: initial summary 0
+workflows / 0 audit; analysis READY / READY_CONTINUE; draft DRAFT; UI submit
+moves the draft to IN_REVIEW; reviewer approval moves it to APPROVED with the
+same artifact digest; reviewer audit total 4 with `MAPPING_DRAFT_SUBMITTED`;
+archive v2; reopen v3; unassigned admin denial shown; project create matched
+API; legacy demo separate from project audit.
 
 Screenshots `01`, `03` and `08` were visually inspected by the developer for
 layout clarity. The full UI was not independently reviewer-verified. Frontend
@@ -277,12 +296,12 @@ remain the authorization authority.
 | Attribute | Value |
 | --- | --- |
 | Tool | `repomix@1.19.0` |
-| Generation source | Clean `git archive` of exact tested commit `4b86535edd1ab49f658f64d6d65ba7332925d967` |
+| Generation source | Clean `git archive` of exact tested commit `0cb1818f4f9776ee24d38a1d30ff340d926ab9e4` |
 | Artifact | `docs/phase-evidence/P01/repomix/repomix-output.xml` (also published at evidence repository `repomix/repomix-output.xml`) |
-| Size | 477,287 bytes |
-| SHA-256 | `7b24015220026727cb6922fe6b0526c3abaa11baa00e45eb395769f5b7ea562c` |
-| Files included | 81 |
-| Tracked files at tested commit | 166 |
+| Size | 507,423 bytes |
+| SHA-256 | `07972d3130548b9316442316176df5a7415e55ba4eaf64d29533a6cb865571cb` |
+| Files included | 82 |
+| Tracked files at tested commit | 191 |
 | Included paths outside tested commit | 0 |
 | Missing paths within selected coverage | 0 |
 | Security scan | One file flagged and excluded: `.env.example`. No secret found in included output. |

@@ -1,25 +1,25 @@
 {
   "phase": "P01",
-  "database": "p26_p01_restart_2963c1a7f5",
-  "port": 52197,
+  "database": "p26_p01_restart_a92e91c376",
+  "port": 63223,
   "checks": [
     {
-      "name": "clean migration applied 0001-0003",
+      "name": "clean migration applied 0001-0004",
       "passed": true,
-      "detail": "3 migrations applied on clean PostgreSQL database"
+      "detail": "4 migrations applied on clean PostgreSQL database"
     },
     {
       "name": "repeat migration skipped all files",
       "passed": true,
-      "detail": "SKIPPED 0001/0002/0003; exit 0"
+      "detail": "SKIPPED 0001/0002/0003/0004; exit 0"
     },
     {
-      "name": "database schema counts after 0003",
+      "name": "database schema counts after 0004",
       "passed": true,
       "detail": {
         "tables": 10,
         "constraints": 77,
-        "triggers": 7
+        "triggers": 8
       }
     },
     {
@@ -35,7 +35,7 @@
       "passed": true,
       "detail": {
         "status": 201,
-        "workflow_id": "d6f8ceae-c621-48ed-856e-4e9699ee08fc"
+        "workflow_id": "0488aa03-83e3-4feb-8ff8-00adb3f2938d"
       }
     },
     {
@@ -43,8 +43,16 @@
       "passed": true,
       "detail": {
         "status": 201,
-        "draft_id": "6eea16bd-b941-48a3-b695-63b28191d327",
-        "artifact_sha256": "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+        "draft_id": "c36090cb-3f6a-4203-a870-74064dad5b34",
+        "artifact_sha256": "8e75791d6a5c2fd31d7c18d1d3524451fa5417fc1df3c3209aa430244e00ded3"
+      }
+    },
+    {
+      "name": "draft submitted for review before restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "draft_status": "IN_REVIEW"
       }
     },
     {
@@ -52,7 +60,7 @@
       "passed": true,
       "detail": {
         "status": 201,
-        "approval_id": "d4061a7d-e492-4652-b4a7-e9e69693f08a"
+        "approval_id": "a4e8d163-5428-4e64-968d-dc4f88fe195a"
       }
     },
     {
@@ -72,6 +80,7 @@
         "actions": [
           "ADVISORY_ANALYSIS_RECORDED",
           "MAPPING_DRAFT_CREATED",
+          "MAPPING_DRAFT_SUBMITTED",
           "MAPPING_APPROVED",
           "PROJECT_ARCHIVED"
         ]
@@ -81,7 +90,7 @@
       "name": "first API process stopped",
       "passed": true,
       "detail": {
-        "old_pid": 23608,
+        "old_pid": 22840,
         "port_closed": true
       }
     },
@@ -89,8 +98,8 @@
       "name": "fresh API process started on same database",
       "passed": true,
       "detail": {
-        "old_pid": 23608,
-        "new_pid": 26968
+        "old_pid": 22840,
+        "new_pid": 33104
       }
     },
     {
@@ -108,7 +117,7 @@
       "passed": true,
       "detail": {
         "status": 200,
-        "workflow_id": "d6f8ceae-c621-48ed-856e-4e9699ee08fc",
+        "workflow_id": "0488aa03-83e3-4feb-8ff8-00adb3f2938d",
         "same_result": true
       }
     },
@@ -118,7 +127,7 @@
       "detail": {
         "status": 200,
         "draft_status": "APPROVED",
-        "artifact_sha256": "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+        "artifact_sha256": "8e75791d6a5c2fd31d7c18d1d3524451fa5417fc1df3c3209aa430244e00ded3"
       }
     },
     {
@@ -132,7 +141,7 @@
         "pending_draft_count": 0,
         "approved_draft_count": 1,
         "rejected_draft_count": 0,
-        "audit_event_count": 4
+        "audit_event_count": 5
       }
     },
     {
@@ -140,10 +149,11 @@
       "passed": true,
       "detail": {
         "status": 200,
-        "total": 4,
+        "total": 5,
         "actions": [
           "ADVISORY_ANALYSIS_RECORDED",
           "MAPPING_DRAFT_CREATED",
+          "MAPPING_DRAFT_SUBMITTED",
           "MAPPING_APPROVED",
           "PROJECT_ARCHIVED"
         ]
@@ -178,16 +188,16 @@
       "detail": {
         "approval": [
           "APPROVED",
-          "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+          "8e75791d6a5c2fd31d7c18d1d3524451fa5417fc1df3c3209aa430244e00ded3"
         ],
         "draft": [
           "APPROVED",
-          "cb12b01806d99b3e612cce6afe491bf845103a49fbcbf22cae7f9f8ac25bf057"
+          "8e75791d6a5c2fd31d7c18d1d3524451fa5417fc1df3c3209aa430244e00ded3"
         ]
       }
     }
   ],
   "passed": true,
-  "old_pid": 23608,
-  "new_pid": 26968
+  "old_pid": 22840,
+  "new_pid": 33104
 }

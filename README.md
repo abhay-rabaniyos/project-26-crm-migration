@@ -207,7 +207,7 @@ cd backend
 P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q
 ```
 
-Recorded result at the P01 completion tested revision: **95 passed**, 1 nonblocking Starlette/AnyIO deprecation warning.
+Recorded result at the P01 completion tested revision (`0cb1818`): **97 passed**, 1 nonblocking Starlette/AnyIO deprecation warning.
 
 P00 regression files:
 

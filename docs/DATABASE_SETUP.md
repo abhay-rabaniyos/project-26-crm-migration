@@ -1,7 +1,7 @@
 # Database setup and local development configuration (P01 complete)
 
 Status: P01-W01..W04 backend foundation plus minimum role-first frontend workspace.
-This document covers PostgreSQL, versioned migrations 0001-0003,
+This document covers PostgreSQL, versioned migrations 0001-0004,
 development-only synthetic identity, local Compose settings, project grants and
 reviewer independence (W02), durable project lifecycle and audit history (W03),
 the project-scoped advisory workflow entry point (W04), and the workspace UI.

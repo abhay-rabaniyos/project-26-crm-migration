@@ -104,3 +104,24 @@ application and evidence repositories and confirmed governing discussion #2.
 | Customer validation queue | `docs/Customer_Validation_Queue/P01_Business_Questions.md`; CQ-P01-01..04 remain OPEN |
 | Repository accessibility | Public application and evidence repositories |
 | Owner / reviewer | **PENDING** independent review; no owner acceptance claimed |
+
+## Repository linkage — P01 submission-workflow correction
+
+Prepared 2026-12-26. Adds the explicit draft submission-for-review lifecycle
+(`DRAFT -> IN_REVIEW -> APPROVED or REJECTED`) under P01-W02 authorization.
+
+| Linkage field | Value |
+| --- | --- |
+| Previous tested commit | `4b86535edd1ab49f658f64d6d65ba7332925d967` |
+| **Exact tested correction commit** | `0cb1818f4f9776ee24d38a1d30ff340d926ab9e4` |
+| Source comparison | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/4b86535edd1ab49f658f64d6d65ba7332925d967...0cb1818f4f9776ee24d38a1d30ff340d926ab9e4 |
+| New migration | `backend/app/db/migrations/0004_mapping_submission_review_workflow.sql` |
+| New endpoint | `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/submit` (author-only ANALYST) |
+| Backend full suite | `docs/phase-evidence/P01/logs/pytest-p01-completion-full.log` — 97 passed, 1 warning, exit 0 |
+| P00 regression | `docs/phase-evidence/P01/logs/pytest-p00-regression-final.log` — 33 passed, exit 0 |
+| Frontend build | `docs/phase-evidence/P01/logs/frontend-build-p01-completion.log` — passed, exit 0 |
+| Actual API restart | `docs/phase-evidence/P01/validation/P01_RESTART_VALIDATION.json`; clean 0001-0004, repeat SKIPPED, 10 tables / 77 constraints / 8 triggers, draft submitted before approval retained |
+| Role workspace UI | 10 recaptured screenshots in `docs/phase-evidence/P01/ui/`; 9-step walkthrough PASS with UI submission and 0 JS console errors |
+| Repomix | `docs/phase-evidence/P01/repomix/repomix-output.xml`; SHA-256 `07972d3130548b9316442316176df5a7415e55ba4eaf64d29533a6cb865571cb`; 507,423 bytes; 82 included of 191 tracked; `.env.example` security-excluded with separately reviewable placeholder SHA-256 `1343e443be690c1d30140a161a7a1ca4ef99a75903c8bd82fce5eb5204422da2` |
+| Evidence manifest | `docs/phase-evidence/P01/P01_EVIDENCE_MANIFEST.csv`; 52 entries |
+| Owner / reviewer | **PENDING** independent review; no owner acceptance claimed; P02 not authorized |

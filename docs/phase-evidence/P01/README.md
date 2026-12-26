@@ -5,9 +5,10 @@ Status: remaining approved P01 work completed by developer; independent
 consolidated acceptance pending; P02 not authorized.
 
 Exact tested implementation commit:
-`4b86535edd1ab49f658f64d6d65ba7332925d967`. The application main branch then
-contains a docs/evidence-only update that records final tested/evidence hashes
-without runtime changes.
+`0cb1818f4f9776ee24d38a1d30ff340d926ab9e4` (adds migration `0004` and the
+explicit draft submission-for-review workflow). The application main branch
+then contains a docs/evidence-only update that records final tested/evidence
+hashes without runtime changes.
 
 ## Primary artifacts
 
@@ -19,13 +20,13 @@ without runtime changes.
 | `validation/P01_RESTART_VALIDATION.json` | Actual API process restart results against isolated PostgreSQL database |
 | `ui/P01_UI_WALKTHROUGH.json` | 9-step role-based browser walkthrough and API-UI parity |
 | `ui/01..10_*.png` | 10 workspace screenshots (analyst, reviewer, admin, operator, unassigned admin, create, legacy demo) |
-| `logs/pytest-p01-completion-full.log` | Full suite at tested commit: 95 passed, 1 nonblocking deprecation warning, exit 0 |
+| `logs/pytest-p01-completion-full.log` | Full suite at tested commit: 97 passed, 1 nonblocking deprecation warning, exit 0 |
 | `logs/pytest-p00-regression-final.log` | Accepted P00 regression: 33 passed, exit 0 |
 | `logs/frontend-build-p01-completion.log` | `tsc && vite build` passed, exit 0 |
-| `logs/api-restart-validation.log` | Clean migration 0001-0003, repeat SKIPPED, schema counts, actual process stop/start checks |
+| `logs/api-restart-validation.log` | Clean migration 0001-0004, repeat SKIPPED, 10 tables / 77 constraints / 8 triggers, actual process stop/start checks |
 | `logs/ui-walkthrough.log` | Browser walkthrough log with all screenshots |
 | `logs/repomix.log` / `logs/repomix-manifest.log` | Repomix generation and coverage output |
-| `repomix/repomix-output.xml` | Fresh sanitized Repomix of exact tested commit; SHA-256 `7b24015220026727cb6922fe6b0526c3abaa11baa00e45eb395769f5b7ea562c`; 81 files included of 166 tracked; `.env.example` security-excluded |
+| `repomix/repomix-output.xml` | Fresh sanitized Repomix of exact tested commit; SHA-256 `07972d3130548b9316442316176df5a7415e55ba4eaf64d29533a6cb865571cb`; 82 files included of 191 tracked; `.env.example` security-excluded |
 | `repomix/P01_REPOMIX_MANIFEST.csv` / `P01_REPOMIX_SUMMARY.json` | Per-file source coverage, hashes, inclusion flag and rationale |
 | `P01_EVIDENCE_MANIFEST.csv` / `SHA256SUMS` | Hashes of P01 evidence files |
 
@@ -38,7 +39,7 @@ without runtime changes.
 
 ## Standard documents
 
-- `docs/DATABASE_SETUP.md` — PostgreSQL setup, migrations 0001-0003, identity,
+- `docs/DATABASE_SETUP.md` — PostgreSQL setup, migrations 0001-0004, identity,
   grants, lifecycle, endpoints, workspace setup and limits.
 - `docs/REPO_LINKAGE.md` — repository, final tested commit, evidence and Repomix linkage.
 - `docs/gap-analysis/GAP_REGISTER.csv` — canonical gaps with reviewer observations reconciled.
