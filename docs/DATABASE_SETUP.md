@@ -242,3 +242,48 @@ the backend denies unauthorized actions.
   constraint applies to all rows.
 - The P01 workspace is a minimum functional shell, not a full application
   redesign.
+
+## P02 connector and snapshot storage (migration 0005)
+
+Migration `0005_connector_snapshots.sql` adds three tables: `connector_connections`
+(non-secret config, environment secret reference, immutable endpoint identity),
+`connector_snapshots` (immutable versioned manifests with schema/content/manifest
+hashes) and `acquisition_jobs` (bounded ingestion status, progress, cancellation
+and sanitized error). After 0005 the schema has 13 tables, 113 constraints and
+13 triggers. Snapshot rows are immutable through a database trigger; new
+connections/snapshots/jobs are rejected for archived projects.
+
+Connection workspace endpoints (development identity header required):
+
+| Method and path | Role / rule |
+| --- | --- |
+| `GET /api/v1/connectors/capabilities` | Capability registry, deny list and limits |
+| `POST /api/v1/projects/{project_id}/connections` | ANALYST; validates connector type/direction, non-secret config, secret reference, endpoint allowlist and TLS policy |
+| `GET /api/v1/projects/{project_id}/connections` | Any explicit project grant |
+| `GET /api/v1/projects/{project_id}/connections/{connection_id}` | Any explicit project grant |
+| `POST /api/v1/projects/{project_id}/connections/{connection_id}/test` | ANALYST; sanitized read-only health |
+| `POST /api/v1/projects/{project_id}/connections/{connection_id}/discover` | ANALYST; CSV/XLSX/PostgreSQL catalog metadata; XLSX requires worksheet option |
+| `POST /api/v1/projects/{project_id}/connections/{connection_id}/acquisitions` | ANALYST; creates a bounded acquisition job (`202`); unsupported capabilities fail closed |
+| `POST /api/v1/projects/{project_id}/acquisitions/{job_id}/run` | ANALYST; runs chunked ingestion, records progress, completes, cancels or fails safely |
+| `POST /api/v1/projects/{project_id}/acquisitions/{job_id}/cancel` | ANALYST; requests chunk-boundary cancellation |
+| `GET /api/v1/projects/{project_id}/acquisitions/{job_id}` | Any explicit project grant; job progress/status |
+| `GET /api/v1/projects/{project_id}/snapshots` | Any explicit project grant; immutable snapshot history |
+| `GET /api/v1/projects/{project_id}/snapshots/{snapshot_id}` | Any explicit project grant; manifest and hashes |
+| `GET /api/v1/projects/{project_id}/snapshots/{snapshot_id}/preview` | Any explicit project grant; bounded sanitized preview page |
+
+P02 configuration (optional local/test values; defaults fail closed):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `P02_FIXTURE_DIR` | `backend/fixtures/p02` | Approved synthetic file fixture directory |
+| `P02_APPROVED_ENDPOINTS` | empty (deny all) | Comma-separated `host:port` allowlist for PostgreSQL connections |
+| `P02_ALLOW_PRIVATE_ENDPOINTS` | `false` | Allows private/loopback addresses only for explicit local synthetic development; metadata/link-local always blocked |
+| `P02_REQUIRE_TLS` | `false` | When true, rejects `sslmode` `disable`/`prefer` |
+| `P02_SECRET_SOURCE`, `P02_SECRET_DESTINATION` | unset | Example environment variables referenced as `env:P02_SECRET_SOURCE` / `env:P02_SECRET_DESTINATION`; never stored in the database |
+| `P02_MAX_FILE_BYTES` / `P02_MAX_ROWS` / `P02_MAX_COLUMNS` / `P02_CHUNK_ROWS` | 50 MB / 100,000 / 200 / 500 | Bounded file ingestion limits |
+| `P02_MAX_ZIP_ENTRIES` / `P02_MAX_UNCOMPRESSED_BYTES` / `P02_MAX_COMPRESSION_RATIO` | 200 / 200 MB / 100 | XLSX archive-bomb limits |
+| `P02_MAX_TABLES` / `P02_PREVIEW_ROWS` / `P02_MAX_PAGE_SIZE` | 10 / 10 / 50 | PostgreSQL snapshot selection and sanitized preview bounds |
+
+No production credentials, customer data or production endpoints are configured
+or authorized. Read-only PostgreSQL roles need only `CONNECT`, schema `USAGE`
+and `SELECT` on approved tables.

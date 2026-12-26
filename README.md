@@ -1,6 +1,6 @@
 # Project 26 — Enterprise Data Migration and Transformation Intelligence Platform
 
-Project 26 is the current application built on the accepted AA008 CRM mapping intelligence baseline. It adds a PostgreSQL foundation with tenant and project scope, explicit membership and project grants, reviewer independence, governed project lifecycle, persistent workflow evidence, append-only project audit history, and a role-first project workspace.
+Project 26 is the current application built on the accepted AA008 CRM mapping intelligence baseline. It adds a PostgreSQL foundation with tenant and project scope, explicit membership and project grants, reviewer independence, governed project lifecycle, persistent workflow evidence, append-only project audit history, a role-first project workspace, and P02 read-only connector contracts with immutable snapshot acquisition.
 
 The application is advisory. It recommends and explains CRM schema mappings. It does not write CRM records or execute a migration.
 
@@ -14,9 +14,11 @@ The application is advisory. It recommends and explains CRM schema mappings. It 
 | P01 starting revision | `309b67f6dfa6f4ff5d802d1cf3a514e60c0602ea` |
 | P00 baseline report | `docs/phase-evidence/P00/P00_BASELINE_REPORT.md` |
 | P01 completion report | `docs/phase-evidence/P01/P01_COMPLETION_REPORT.md` |
+| P02 completion report | `docs/phase-evidence/P02/P02_COMPLETION_REPORT.md` |
+| P02 decisions and provenance | `docs/phase-evidence/P02/P02_DECISION_DISPOSITIONS_AND_PROVENANCE.md` |
 | Validation results | `docs/phase-evidence/P01/validation/P01_COMPLETION_VALIDATION_RESULTS.csv` |
 | Gap register | `docs/gap-analysis/GAP_REGISTER.csv` |
-| Owner questions | `docs/Customer_Validation_Queue/P01_Business_Questions.md` |
+| Owner questions | `docs/Customer_Validation_Queue/P01_Business_Questions.md`; `docs/Customer_Validation_Queue/P02_Business_Questions.md` |
 | Database setup | `docs/DATABASE_SETUP.md` |
 
 The organization Project 26 repository remains the place for phase instructions, discussions, authorization, review submissions and acceptance decisions.

@@ -125,3 +125,30 @@ Prepared 2026-12-26. Adds the explicit draft submission-for-review lifecycle
 | Repomix | `docs/phase-evidence/P01/repomix/repomix-output.xml`; SHA-256 `07972d3130548b9316442316176df5a7415e55ba4eaf64d29533a6cb865571cb`; 507,423 bytes; 82 included of 191 tracked; `.env.example` security-excluded with separately reviewable placeholder SHA-256 `1343e443be690c1d30140a161a7a1ca4ef99a75903c8bd82fce5eb5204422da2` |
 | Evidence manifest | `docs/phase-evidence/P01/P01_EVIDENCE_MANIFEST.csv`; 52 entries |
 | Owner / reviewer | **PENDING** independent review; no owner acceptance claimed; P02 not authorized |
+
+## Repository linkage — P02 connector contracts and snapshot acquisition
+
+Prepared 2026-12-26 under the owner P02 authorization.
+
+| Linkage field | Value |
+| --- | --- |
+| Approved P02 starting revision | `baed47914d3949c967bd693f8dd0393105b83cc9` |
+| Exact P02 tested implementation commit | `d6c5e2ef674584df9b7bcd71161ba09e271be9df` |
+| Source comparison | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/baed47914d3949c967bd693f8dd0393105b83cc9...d6c5e2ef674584df9b7bcd71161ba09e271be9df |
+| Public application repository | `https://github.com/abhay-rabaniyos/project-26-crm-migration` |
+| Public evidence repository | `https://github.com/abhay-rabaniyos/project-26-review-evidence` |
+| New migration | `backend/app/db/migrations/0005_connector_snapshots.sql` |
+| Schema after 0005 | 13 tables, 113 constraints, 13 triggers |
+| Backend full suite | `docs/phase-evidence/P02/logs/pytest-p02-full.log` — 108 passed, 1 warning, exit 0 |
+| P00 regression | `docs/phase-evidence/P02/logs/pytest-p00-regression.log` — 33 passed, exit 0 |
+| Frontend build | `docs/phase-evidence/P02/logs/frontend-build-p02.log` — passed, exit 0 |
+| Connector, restart and DB permission validation | `docs/phase-evidence/P02/validation/P02_CONNECTOR_VALIDATION.json` — 27/27 checks passed |
+| Browser walkthrough | `docs/phase-evidence/P02/ui/P02_UI_WALKTHROUGH.json` — 6 steps PASS, 6 screenshots, 0 JS console errors |
+| Repomix | `docs/phase-evidence/P02/repomix/repomix-output.xml`; SHA-256 `85844499d3886de27713892a185a84db63481afe4d69ff5427717d8b2843df40`; 734,913 bytes; 96 included of 225 tracked |
+| Evidence manifest | `docs/phase-evidence/P02/P02_EVIDENCE_MANIFEST.csv`; `SHA256SUMS` |
+| Completion report | `docs/phase-evidence/P02/P02_COMPLETION_REPORT.md` |
+| Decisions and provenance | `docs/phase-evidence/P02/P02_DECISION_DISPOSITIONS_AND_PROVENANCE.md` |
+| Validation results | `docs/phase-evidence/P02/validation/P02_VALIDATION_RESULTS.csv` |
+| Gap register | `docs/gap-analysis/GAP_REGISTER.csv` (P02 rows) |
+| Customer validation queue | `docs/Customer_Validation_Queue/P02_Business_Questions.md` |
+| Owner / reviewer | **PENDING** independent owner review; P02 acceptance not claimed; no P03 work authorized |
