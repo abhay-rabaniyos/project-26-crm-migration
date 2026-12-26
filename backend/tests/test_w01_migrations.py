@@ -24,9 +24,10 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0003_authorization_integrity_guards",
         "0004_mapping_submission_review_workflow",
         "0005_connector_snapshots",
+        "0006_p03_discovery_profiling",
     ]
     assert [row["status"] for row in first] == [
-        "applied", "applied", "applied", "applied", "applied"
+        "applied", "applied", "applied", "applied", "applied", "applied"
     ]
     assert all(row["checksum"] for row in first)
 
@@ -120,6 +121,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "skipped",
         "skipped",
         "skipped",
+        "skipped",
     ]
 
 
@@ -140,7 +142,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 5
+    assert count == 6
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

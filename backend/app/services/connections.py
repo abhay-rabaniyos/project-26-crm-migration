@@ -765,6 +765,47 @@ def run_acquisition(
         ).fetchone()
         return AcquisitionJobRecord.from_row(cancelled)
 
+    row_buffer: list[tuple[Any, ...]] = []
+
+    def flush_staging() -> None:
+        if not row_buffer:
+            return
+        with db.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO snapshot_row_staging (
+                    job_id, tenant_id, project_id, object_name, row_index, row_data
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                row_buffer,
+            )
+        row_buffer.clear()
+
+    def row_sink(object_name: str, row_index: int, row: dict[str, Any]) -> None:
+        row_buffer.append(
+            (
+                job_id,
+                scope.tenant_id,
+                project_id,
+                object_name,
+                row_index,
+                Jsonb(row),
+            )
+        )
+        if len(row_buffer) >= 500:
+            flush_staging()
+
+    def clear_staging() -> None:
+        row_buffer.clear()
+        db.execute(
+            """
+            DELETE FROM snapshot_row_staging
+            WHERE tenant_id = %s AND project_id = %s AND job_id = %s
+            """,
+            (scope.tenant_id, project_id, job_id),
+        )
+
     adapter = None
     try:
         adapter = build_adapter(
@@ -772,8 +813,10 @@ def run_acquisition(
             connection_record.config,
             connection_record.secret_ref,
         )
-        capture = adapter.snapshot(validated, progress)
+        capture = adapter.snapshot(validated, progress, row_sink=row_sink)
+        flush_staging()
     except ConnectorError as exc:
+        clear_staging()
         if exc.code == "ACQUISITION_CANCELLED":
             cancelled = db.execute(
                 f"""
@@ -827,6 +870,9 @@ def run_acquisition(
             },
         )
         raise ApiError(exc.status_code, exc.code, safe_message) from exc
+    except Exception:
+        clear_staging()
+        raise
     finally:
         if adapter is not None:
             adapter.close()
@@ -896,6 +942,27 @@ def run_acquisition(
                     scope.membership_id,
                 ),
             ).fetchone()
+        )
+        # RF-P02-03: retain the complete acquired dataset for this immutable
+        # snapshot version, then clear the transient staging rows.
+        db.execute(
+            """
+            INSERT INTO snapshot_rows (
+                tenant_id, project_id, snapshot_id, object_name, row_index, row_data
+            )
+            SELECT tenant_id, project_id, %s, object_name, row_index, row_data
+            FROM snapshot_row_staging
+            WHERE tenant_id = %s AND project_id = %s AND job_id = %s
+            ORDER BY object_name, row_index
+            """,
+            (snapshot.id, scope.tenant_id, project_id, job_id),
+        )
+        db.execute(
+            """
+            DELETE FROM snapshot_row_staging
+            WHERE tenant_id = %s AND project_id = %s AND job_id = %s
+            """,
+            (scope.tenant_id, project_id, job_id),
         )
         completed = db.execute(
             f"""

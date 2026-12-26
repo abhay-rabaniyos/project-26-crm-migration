@@ -46,6 +46,7 @@ class SnapshotCapture:
 
 
 ProgressCallback = Callable[[int], None]
+RowSink = Callable[[str, int, dict[str, Any]], None]
 
 
 def schema_columns_hash(columns: list[dict[str, Any]]) -> str:
@@ -60,8 +61,10 @@ def capture_rows(
     preview_rows: int,
     chunk_rows: int,
     progress: ProgressCallback | None,
+    row_sink: RowSink | None = None,
 ) -> ObjectCapture:
-    """Stream rows into a content hash with bounded preview and progress."""
+    """Stream rows into a content hash with bounded preview, progress and an
+    optional complete-row sink (used to retain the full acquired dataset)."""
     digest = hashlib.sha256()
     digest.update(canonical_json([column["name"] for column in columns]).encode("utf-8"))
     digest.update(b"\n")
@@ -81,6 +84,8 @@ def capture_rows(
             normalized[name] = value
         digest.update(canonical_json(normalized).encode("utf-8"))
         digest.update(b"\n")
+        if row_sink is not None:
+            row_sink(object_name, count, normalized)
         if len(preview) < preview_rows:
             preview.append(normalized)
         if progress is not None and count % chunk_rows == 0:
@@ -173,6 +178,7 @@ class ReadAdapter:
         self,
         options: dict[str, Any],
         progress: ProgressCallback | None = None,
+        row_sink: RowSink | None = None,
     ) -> SnapshotCapture:  # pragma: no cover
         raise NotImplementedError
 

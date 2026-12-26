@@ -1,0 +1,5 @@
+contact_id,account_id,email,created_on
+C01,A01,alpha@example.test,2025-03-01
+C02,A02,beta@example.test,2025-03-02
+C03,A99,orphan@example.test,2025-03-03
+C04,A01,gamma@example.test,not-a-date

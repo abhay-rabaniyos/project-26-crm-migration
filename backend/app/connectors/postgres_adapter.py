@@ -21,6 +21,7 @@ from app.connectors.base import (
     ObjectCapture,
     ProgressCallback,
     ReadAdapter,
+    RowSink,
     SnapshotCapture,
     capture_rows,
     combine_hashes,
@@ -198,7 +199,11 @@ class PostgresReadAdapter(ReadAdapter):
                    c.relname AS table_name,
                    a.attname AS column_name,
                    format_type(a.atttypid, a.atttypmod) AS data_type,
-                   NOT a.attnotnull AS is_nullable
+                   NOT a.attnotnull AS is_nullable,
+                   a.attnum AS ordinal,
+                   a.attgenerated AS generated,
+                   a.attidentity AS identity,
+                   (SELECT collname FROM pg_collation WHERE oid = a.attcollation) AS collation
             FROM pg_attribute a
             JOIN pg_class c ON c.oid = a.attrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -229,6 +234,71 @@ class PostgresReadAdapter(ReadAdapter):
                      array_position(i.indkey, a.attnum)
             """
         ).fetchall()
+        unique_rows = connection.execute(
+            """
+            SELECT n.nspname AS table_schema,
+                   c.relname AS table_name,
+                   i.relname AS index_name,
+                   array_agg(a.attname ORDER BY array_position(ix.indkey, a.attnum)) AS columns
+            FROM pg_index ix
+            JOIN pg_class i ON i.oid = ix.indexrelid
+            JOIN pg_class c ON c.oid = ix.indrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid
+             AND a.attnum = ANY(ix.indkey)
+            WHERE ix.indisunique
+              AND NOT ix.indisprimary
+              AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND n.nspname NOT LIKE 'pg_toast%%'
+              AND n.nspname NOT LIKE 'pg_temp%%'
+            GROUP BY n.nspname, c.relname, i.relname
+            ORDER BY n.nspname, c.relname, i.relname
+            """
+        ).fetchall()
+        fk_rows = connection.execute(
+            """
+            SELECT n.nspname AS table_schema,
+                   c.relname AS table_name,
+                   con.conname AS constraint_name,
+                   a.attname AS column_name,
+                   rn.nspname AS ref_schema,
+                   rc.relname AS ref_table,
+                   ra.attname AS ref_column,
+                   k.ord AS position
+            FROM pg_constraint con
+            JOIN pg_class c ON c.oid = con.conrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_class rc ON rc.oid = con.confrelid
+            JOIN pg_namespace rn ON rn.oid = rc.relnamespace
+            JOIN LATERAL unnest(con.conkey, con.confkey)
+                 WITH ORDINALITY AS k(local_attnum, ref_attnum, ord) ON true
+            JOIN pg_attribute a ON a.attrelid = con.conrelid
+             AND a.attnum = k.local_attnum
+            JOIN pg_attribute ra ON ra.attrelid = con.confrelid
+             AND ra.attnum = k.ref_attnum
+            WHERE con.contype = 'f'
+              AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND n.nspname NOT LIKE 'pg_toast%%'
+              AND n.nspname NOT LIKE 'pg_temp%%'
+            ORDER BY n.nspname, c.relname, con.conname, k.ord
+            """
+        ).fetchall()
+        check_rows = connection.execute(
+            """
+            SELECT n.nspname AS table_schema,
+                   c.relname AS table_name,
+                   con.conname AS constraint_name,
+                   pg_get_constraintdef(con.oid) AS definition
+            FROM pg_constraint con
+            JOIN pg_class c ON c.oid = con.conrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE con.contype = 'c'
+              AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND n.nspname NOT LIKE 'pg_toast%%'
+              AND n.nspname NOT LIKE 'pg_temp%%'
+            ORDER BY n.nspname, c.relname, con.conname
+            """
+        ).fetchall()
         column_map: dict[str, list[dict[str, Any]]] = {}
         for row in columns:
             key = f"{row['table_schema']}.{row['table_name']}"
@@ -238,12 +308,50 @@ class PostgresReadAdapter(ReadAdapter):
                     "type": row["data_type"],
                     "nullable": row["is_nullable"] == "YES",
                     "primary_key": False,
+                    "ordinal": row["ordinal"],
+                    "generated": bool(row["generated"]),
+                    "identity": row["identity"] or None,
+                    "collation": row["collation"],
                 }
             )
         pk_map: dict[str, list[str]] = {}
         for row in primary:
             key = f"{row['table_schema']}.{row['table_name']}"
             pk_map.setdefault(key, []).append(row["column_name"])
+        unique_map: dict[str, list[dict[str, Any]]] = {}
+        for row in unique_rows:
+            key = f"{row['table_schema']}.{row['table_name']}"
+            unique_map.setdefault(key, []).append(
+                {
+                    "name": row["index_name"],
+                    "columns": list(row["columns"] or []),
+                }
+            )
+        fk_map: dict[str, dict[str, dict[str, Any]]] = {}
+        for row in fk_rows:
+            key = f"{row['table_schema']}.{row['table_name']}"
+            grouped = fk_map.setdefault(key, {})
+            entry = grouped.setdefault(
+                row["constraint_name"],
+                {
+                    "name": row["constraint_name"],
+                    "columns": [],
+                    "ref_schema": row["ref_schema"],
+                    "ref_table": row["ref_table"],
+                    "ref_columns": [],
+                },
+            )
+            entry["columns"].append(row["column_name"])
+            entry["ref_columns"].append(row["ref_column"])
+        check_map: dict[str, list[dict[str, Any]]] = {}
+        for row in check_rows:
+            key = f"{row['table_schema']}.{row['table_name']}"
+            check_map.setdefault(key, []).append(
+                {
+                    "name": row["constraint_name"],
+                    "definition": row["definition"],
+                }
+            )
         objects = []
         for row in tables:
             key = f"{row['table_schema']}.{row['table_name']}"
@@ -251,9 +359,29 @@ class PostgresReadAdapter(ReadAdapter):
             if not object_columns:
                 continue
             pk_columns = pk_map.get(key, [])
+            unique_keys = unique_map.get(key, [])
+            foreign_keys = list(fk_map.get(key, {}).values())
+            check_constraints = check_map.get(key, [])
             for column in object_columns:
                 if column["name"] in pk_columns:
                     column["primary_key"] = True
+                column["unique"] = any(
+                    list(item.get("columns") or []) == [column["name"]]
+                    for item in unique_keys
+                )
+                column["foreign_key"] = next(
+                    (
+                        item
+                        for item in foreign_keys
+                        if column["name"] in list(item.get("columns") or [])
+                    ),
+                    None,
+                )
+                column["checks"] = [
+                    item
+                    for item in check_constraints
+                    if column["name"] in str(item.get("definition") or "")
+                ]
             objects.append(
                 {
                     "name": key,
@@ -261,6 +389,9 @@ class PostgresReadAdapter(ReadAdapter):
                     "table": row["table_name"],
                     "columns": object_columns,
                     "primary_key": pk_columns,
+                    "unique_keys": unique_keys,
+                    "foreign_keys": foreign_keys,
+                    "check_constraints": check_constraints,
                 }
             )
         return objects
@@ -287,6 +418,7 @@ class PostgresReadAdapter(ReadAdapter):
         self,
         options: dict[str, Any],
         progress: ProgressCallback | None = None,
+        row_sink: RowSink | None = None,
     ) -> SnapshotCapture:
         connection = self._open()
         try:
@@ -388,6 +520,7 @@ class PostgresReadAdapter(ReadAdapter):
                                 preview_rows=self._limits.preview_rows,
                                 chunk_rows=self._limits.chunk_rows,
                                 progress=progress,
+                                row_sink=row_sink,
                             )
                         )
         except ConnectorError:

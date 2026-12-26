@@ -11,6 +11,7 @@ from app.connectors.base import (
     ObjectCapture,
     ProgressCallback,
     ReadAdapter,
+    RowSink,
     SnapshotCapture,
     capture_rows,
     combine_hashes,
@@ -204,6 +205,7 @@ class CsvReadAdapter(ReadAdapter):
         self,
         options: dict[str, Any],
         progress: ProgressCallback | None = None,
+        row_sink: RowSink | None = None,
     ) -> SnapshotCapture:
         self._check_file()
         try:
@@ -216,6 +218,7 @@ class CsvReadAdapter(ReadAdapter):
                 preview_rows=self._limits.preview_rows,
                 chunk_rows=self._limits.chunk_rows,
                 progress=progress,
+                row_sink=row_sink,
             )
         except ConnectorError:
             raise

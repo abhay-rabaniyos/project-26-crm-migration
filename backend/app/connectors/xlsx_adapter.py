@@ -18,6 +18,7 @@ from app.connectors.base import (
     ObjectCapture,
     ProgressCallback,
     ReadAdapter,
+    RowSink,
     SnapshotCapture,
     capture_rows,
     combine_hashes,
@@ -445,6 +446,7 @@ class XlsxReadAdapter(ReadAdapter):
         self,
         options: dict[str, Any],
         progress: ProgressCallback | None = None,
+        row_sink: RowSink | None = None,
     ) -> SnapshotCapture:
         worksheet = options.get("worksheet")
         archive, sheet_name, columns, data_rows = self._header_and_rows(worksheet)
@@ -456,6 +458,7 @@ class XlsxReadAdapter(ReadAdapter):
                 preview_rows=self._limits.preview_rows,
                 chunk_rows=self._limits.chunk_rows,
                 progress=progress,
+                row_sink=row_sink,
             )
         except ConnectorError:
             raise

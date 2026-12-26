@@ -515,3 +515,305 @@ export const getSnapshotPreview = (
     subject,
     `/api/v1/projects/${projectId}/snapshots/${snapshotId}/preview?limit=10${objectName ? `&object_name=${encodeURIComponent(objectName)}` : ''}`,
   );
+
+export type NormalizedColumn = {
+  ordinal: number;
+  name: string;
+  native_type: string;
+  normalized_type: string;
+  type_family: string;
+  precision: number | null;
+  scale: number | null;
+  length: number | null;
+  time_precision: number | null;
+  timezone: boolean | null;
+  case_sensitive: boolean | string | null;
+  collation: string | null;
+  nullable: boolean | null;
+  nullability_evidence: string;
+  primary_key: boolean | null;
+  unique: boolean | null;
+  foreign_key: Record<string, unknown> | null;
+  constraint_status: 'DECLARED' | 'UNKNOWN';
+  unsupported_type: boolean;
+  unsupported_reason: string | null;
+};
+
+export type NormalizedObject = {
+  name: string;
+  schema: string | null;
+  table: string;
+  columns: NormalizedColumn[];
+  primary_key: string[] | null;
+  primary_key_status: 'DECLARED' | 'UNKNOWN';
+  unique_keys: Array<{ name?: string; columns: string[] }> | null;
+  foreign_keys: Array<Record<string, unknown>> | null;
+  check_constraints: Array<Record<string, unknown>> | null;
+  constraint_status: 'DECLARED' | 'UNKNOWN';
+};
+
+export type SchemaSnapshot = {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  connection_id: string;
+  snapshot_id: string | null;
+  connector_type: string;
+  direction: string;
+  registry_version: string;
+  schema_hash: string;
+  normalized_schema: {
+    registry_version: string;
+    connector_type: string;
+    direction: string;
+    objects: NormalizedObject[];
+    unknown_constraints: string[];
+    unsupported_types: Array<Record<string, unknown>>;
+    inferred_keys: unknown[];
+  };
+  source_identity: Record<string, unknown>;
+  created_at: string;
+};
+
+export type SchemaSnapshotListResponse = {
+  items: SchemaSnapshot[];
+  total: number;
+};
+
+export type ProfileColumnStats = {
+  name: string;
+  native_type: string | null;
+  normalized_type: string;
+  type_family: string | null;
+  nullable: boolean | null;
+  nullability_evidence: string;
+  constraint_status: string;
+  unsupported_type: boolean;
+  sensitive: boolean;
+  sensitivity_rule: string | null;
+  count_scope: 'EXACT' | 'SAMPLE_ESTIMATE';
+  evaluated_rows: number;
+  null_count: number;
+  null_rate: number | null;
+  empty_string_count: number;
+  non_null_count: number;
+  distinct_count: number;
+  distinct_rate: number | null;
+  duplicate_value_count: number;
+  length: { min: number; max: number; avg: number | null } | null;
+  range: { min: string; max: string } | null;
+  range_redacted: boolean;
+  parseability: {
+    target_type: string | null;
+    evaluated_count: number;
+    parseable_count: number;
+    unparseable_count: number;
+    parseability_rate: number | null;
+  } | null;
+};
+
+export type ProfileResult = {
+  id: string;
+  snapshot_id: string;
+  schema_snapshot_id: string | null;
+  object_name: string;
+  algorithm_version: string;
+  profile_mode: 'EXACT' | 'SAMPLED';
+  row_count: number;
+  evaluated_rows: number;
+  sample_size: number | null;
+  result_hash: string;
+  result: {
+    algorithm_version: string;
+    snapshot_id: string;
+    schema_hash: string;
+    object_name: string;
+    profile_mode: 'EXACT' | 'SAMPLED';
+    exhaustive: boolean;
+    exact_counts: boolean;
+    labels: Record<string, string>;
+    warning: string | null;
+    total_rows: number;
+    evaluated_rows: number;
+    sample: Record<string, unknown> | null;
+    columns: ProfileColumnStats[];
+    inferred_keys: Array<{
+      columns: string[];
+      status: string;
+      rule: string;
+      evidence_scope: string;
+      enforced: boolean;
+      note: string;
+    }>;
+  };
+  created_at: string;
+};
+
+export type ProfileListResponse = {
+  items: ProfileResult[];
+  total: number;
+};
+
+export type StaleMarker = {
+  id: string;
+  schema_diff_id: string;
+  artifact_type: 'SCHEMA_SNAPSHOT' | 'PROFILE_RESULT' | 'MAPPING_DRAFT';
+  artifact_id: string;
+  stale_reason: string;
+  detail: Record<string, unknown>;
+  created_at: string;
+};
+
+export type StaleMarkerListResponse = {
+  items: StaleMarker[];
+  total: number;
+};
+
+export type SchemaDiff = {
+  id: string;
+  base_schema_snapshot_id: string;
+  target_schema_snapshot_id: string;
+  base_schema_hash: string;
+  target_schema_hash: string;
+  material_drift: boolean;
+  material_drift_label: string;
+  diff: {
+    base_schema_hash: string;
+    target_schema_hash: string;
+    hashes_differ: boolean;
+    material_drift: boolean;
+    objects_added: string[];
+    objects_removed: string[];
+    objects_changed: Array<{
+      object: string;
+      columns_added: string[];
+      columns_removed: string[];
+      columns_changed: Array<{
+        column: string;
+        changes: Record<string, { before: unknown; after: unknown }>;
+      }>;
+      object_changes: Record<string, unknown>;
+    }>;
+    drift_categories: string[];
+    summary: Record<string, number>;
+  };
+  stale_markers: StaleMarker[];
+  created_at: string;
+};
+
+export type SchemaDiffListResponse = {
+  items: SchemaDiff[];
+  total: number;
+};
+
+export type MaskedPreview = {
+  snapshot_id: string;
+  version: number;
+  object: string;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  cursor: number;
+  limit: number;
+  next_cursor: number | null;
+  total_rows: number;
+  dataset_source: string;
+  sample_kind: string;
+  masking_applied: boolean;
+  masked_columns: Record<string, string>;
+  unmasked_authorized: boolean;
+};
+
+export const normalizeConnectionSchema = (
+  subject: string,
+  projectId: string,
+  connectionId: string,
+  options: Record<string, unknown> = {},
+) =>
+  scopedRequest<SchemaSnapshot>(
+    subject,
+    `/api/v1/projects/${projectId}/connections/${connectionId}/schema-snapshots`,
+    { method: 'POST', body: JSON.stringify({ options }) },
+  );
+
+export const normalizeSnapshotSchema = (
+  subject: string,
+  projectId: string,
+  snapshotId: string,
+) =>
+  scopedRequest<SchemaSnapshot>(
+    subject,
+    `/api/v1/projects/${projectId}/snapshots/${snapshotId}/schema-snapshot`,
+    { method: 'POST' },
+  );
+
+export const listSchemaSnapshots = (
+  subject: string,
+  projectId: string,
+  snapshotId?: string,
+) =>
+  scopedRequest<SchemaSnapshotListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/schema-snapshots${snapshotId ? `?snapshot_id=${snapshotId}` : ''}`,
+  );
+
+export const profileSnapshot = (
+  subject: string,
+  projectId: string,
+  snapshotId: string,
+  payload: { object_name?: string; options?: Record<string, unknown> } = {},
+) =>
+  scopedRequest<ProfileResult>(
+    subject,
+    `/api/v1/projects/${projectId}/snapshots/${snapshotId}/profiles`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
+export const listProfiles = (
+  subject: string,
+  projectId: string,
+  snapshotId?: string,
+) =>
+  scopedRequest<ProfileListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/profiles${snapshotId ? `?snapshot_id=${snapshotId}` : ''}`,
+  );
+
+export const compareSchemaSnapshots = (
+  subject: string,
+  projectId: string,
+  payload: { base_schema_snapshot_id: string; target_schema_snapshot_id: string },
+) =>
+  scopedRequest<SchemaDiff>(
+    subject,
+    `/api/v1/projects/${projectId}/schema-diffs`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
+export const listSchemaDiffs = (subject: string, projectId: string) =>
+  scopedRequest<SchemaDiffListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/schema-diffs`,
+  );
+
+export const listStaleMarkers = (subject: string, projectId: string) =>
+  scopedRequest<StaleMarkerListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/stale-markers`,
+  );
+
+export const getMaskedPreview = (
+  subject: string,
+  projectId: string,
+  snapshotId: string,
+  params: { object_name?: string | null; cursor?: number; limit?: number; unmask?: boolean } = {},
+) => {
+  const query = new URLSearchParams();
+  if (params.object_name) query.set('object_name', params.object_name);
+  query.set('cursor', String(params.cursor ?? 0));
+  query.set('limit', String(params.limit ?? 10));
+  if (params.unmask) query.set('unmask', 'true');
+  return scopedRequest<MaskedPreview>(
+    subject,
+    `/api/v1/projects/${projectId}/snapshots/${snapshotId}/masked-preview?${query.toString()}`,
+  );
+};

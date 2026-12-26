@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { DemoScenario } from './api';
 import ConnectionWorkspace from './ConnectionWorkspace';
+import DiscoveryWorkspace from './DiscoveryWorkspace';
 import {
   ApiRequestError,
   archiveProject,
@@ -25,7 +26,7 @@ import {
   WorkflowRun,
 } from './projectApi';
 
-type Tab = 'overview' | 'connections' | 'analyses' | 'reviews' | 'audit';
+type Tab = 'overview' | 'connections' | 'discovery' | 'analyses' | 'reviews' | 'audit';
 
 const DEV_IDENTITIES = [
   { subject: 'dev.analyst.alpha', label: 'Analyst · Alpha tenant' },
@@ -41,6 +42,7 @@ const DEV_IDENTITIES = [
 const TAB_LABELS: Record<Tab, string> = {
   overview: 'Overview',
   connections: 'Connections',
+  discovery: 'Discovery',
   analyses: 'Analyses',
   reviews: 'Drafts & reviews',
   audit: 'Project audit',
@@ -213,7 +215,7 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
     me?.membership_role === 'REVIEWER' && grantRole === 'REVIEWER' && isActive;
   const canLifecycle = me?.membership_role === 'ADMIN' && grantRole === 'ADMIN';
   const tabs: Tab[] = hasAccess
-    ? ['overview', 'connections', 'analyses', 'reviews', 'audit']
+    ? ['overview', 'connections', 'discovery', 'analyses', 'reviews', 'audit']
     : [];
 
   const refreshProject = () => setProjectRefreshToken((value) => value + 1);
@@ -1018,6 +1020,14 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                   {tab === 'overview' && renderOverview()}
                   {tab === 'connections' && selectedProject && (
                     <ConnectionWorkspace
+                      subject={subject}
+                      projectId={selectedProject.id}
+                      canManage={Boolean(canAnalyze)}
+                      projectActive={isActive}
+                    />
+                  )}
+                  {tab === 'discovery' && selectedProject && (
+                    <DiscoveryWorkspace
                       subject={subject}
                       projectId={selectedProject.id}
                       canManage={Boolean(canAnalyze)}
