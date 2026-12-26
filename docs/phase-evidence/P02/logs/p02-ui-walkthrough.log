@@ -1,0 +1,19 @@
+UI VALIDATION database=p26_p02_ui_8eb914beaa backend_port=52380 frontend_port=52381
+MIGRATION APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818 | APPLIED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf | APPLIED 0003_authorization_integrity_guards 8e624be59f7db7a07e9ce25e0542734055baa865ad8a9241da8c4dc8e275f452 | APPLIED 0004_mapping_submission_review_workflow 23bcc7a8df99a3f075c1bebcaac5b429e2dc2c23afc53f19596fe96580fa3007 | APPLIED 0005_connector_snapshots 64006ecc00d5a781c15e1253e42684d70b74cebec27674aa6715fcd7f3d2a739 | migrations complete: 5 file(s)
+BACKEND ready pid=26528 url=http://127.0.0.1:52380
+FRONTEND ready pid=32288 url=http://127.0.0.1:52381
+STEP analyst opens connector workspace and sees capability registry
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\01_connections_empty_registry.png
+STEP analyst registers CSV connection, tests health and discovers schema
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\02_analyst_csv_health_and_schema.png
+STEP analyst acquires bounded snapshot v1 and views sanitized preview
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\03_analyst_snapshot_v1_preview.png
+STEP analyst re-reads same input creating immutable version 2
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\04_analyst_snapshot_v2_history.png
+STEP analyst sees redacted failure for invalid XLSX worksheet selection
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\05_analyst_redacted_failure.png
+STEP reviewer sees read-only connector workspace and snapshot history
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\06_reviewer_readonly_connections.png
+RESULT UI walkthrough passed; wrote D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P02\ui\P02_UI_WALKTHROUGH.json
+UI RESULT passed=True steps=6 screenshots=6
+UI VALIDATION dropped database p26_p02_ui_8eb914beaa

@@ -23,8 +23,11 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0002_project_workflow_approval_audit",
         "0003_authorization_integrity_guards",
         "0004_mapping_submission_review_workflow",
+        "0005_connector_snapshots",
     ]
-    assert [row["status"] for row in first] == ["applied", "applied", "applied", "applied"]
+    assert [row["status"] for row in first] == [
+        "applied", "applied", "applied", "applied", "applied"
+    ]
     assert all(row["checksum"] for row in first)
 
     with psycopg.connect(url) as connection:
@@ -55,6 +58,11 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "mapping_drafts",
         "approvals",
         "audit_events",
+    } <= tables
+    assert {
+        "connector_connections",
+        "connector_snapshots",
+        "acquisition_jobs",
     } <= tables
     for constraint in (
         "projects_tenant_external_id_key",
@@ -98,10 +106,16 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "mapping_drafts_require_active_project",
         "approvals_require_active_project",
         "approvals_require_draft_in_review",
+        "connector_connections_guard_mutation",
+        "connector_snapshots_immutable",
+        "connector_connections_require_active_project",
+        "connector_snapshots_require_active_project",
+        "acquisition_jobs_require_active_project",
     } <= triggers
 
     second = apply_migrations(url)
     assert [row["status"] for row in second] == [
+        "skipped",
         "skipped",
         "skipped",
         "skipped",
@@ -126,7 +140,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 4
+    assert count == 5
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

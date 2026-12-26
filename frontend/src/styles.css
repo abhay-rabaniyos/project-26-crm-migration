@@ -607,3 +607,9 @@ footer { padding: 24px 0 0; color: #9aa59e; font-size: 9px; text-align: center; 
   .p01-card { padding: 15px; }
   .p01-topbar { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
+
+/* P02 connector workspace preview table */
+.p01-preview-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; background: #fff; }
+.p01-preview-table th, .p01-preview-table td { border: 1px solid #dfe7e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+.p01-preview-table th { background: #f1f6f2; color: #243a2e; }
+.p01-item.active { border-color: #1e7a49; }

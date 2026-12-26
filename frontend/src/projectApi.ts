@@ -281,3 +281,237 @@ export const reopenProject = (
     `/api/v1/projects/${projectId}/reopen`,
     { method: 'POST', body: JSON.stringify({ reason }) },
   );
+
+export type ConnectorCapabilities = {
+  registry_version: string;
+  connector_types: Record<
+    string,
+    {
+      label: string;
+      directions: string[];
+      supported_capabilities: Record<string, string[]> | string[];
+      denied_capabilities: Record<string, string>;
+      required_options: Record<string, string[]>;
+      notes: string;
+    }
+  >;
+  denied_capabilities: Record<string, string>;
+  limits: Record<string, number>;
+  approved_endpoint_policy: string;
+  secret_policy: string;
+};
+
+export type ConnectionRecord = {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  name: string;
+  connector_type: 'CSV' | 'XLSX' | 'POSTGRESQL';
+  direction: 'SOURCE' | 'DESTINATION';
+  config: Record<string, unknown>;
+  secret_ref: string | null;
+  status: string;
+  created_by_membership_id: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ConnectionListResponse = {
+  items: ConnectionRecord[];
+  total: number;
+};
+
+export type ConnectionHealth = {
+  connector_type: string;
+  status: string;
+  read_only: boolean;
+  endpoint_label: string;
+  tls_mode: string;
+  detail: string;
+  worksheets?: string[];
+  column_count?: number;
+  database_role?: string;
+};
+
+export type DiscoveredObject = {
+  name: string;
+  schema: string | null;
+  table: string;
+  columns: Array<{ name: string; type: string; nullable: boolean; primary_key: boolean }>;
+  primary_key: string[];
+};
+
+export type DiscoverResponse = {
+  connector_type: string;
+  source_identity: Record<string, unknown>;
+  objects: DiscoveredObject[];
+  schema_hash: string;
+  discovered_object_count: number;
+};
+
+export type AcquisitionJob = {
+  id: string;
+  connection_id: string;
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  requested_options: Record<string, unknown>;
+  progress_total: number;
+  progress_processed: number;
+  cancel_requested: boolean;
+  error_code: string | null;
+  error_message: string | null;
+  snapshot_id: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+};
+
+export type SnapshotSummary = {
+  id: string;
+  connection_id: string;
+  version: number;
+  connector_type: string;
+  direction: string;
+  source_identity: Record<string, unknown>;
+  selected_objects: string[];
+  captured_at: string;
+  schema_hash: string;
+  content_hash: string;
+  manifest_sha256: string;
+  row_count: number;
+  created_at: string;
+};
+
+export type SnapshotDetail = SnapshotSummary & {
+  manifest: {
+    source_identity: Record<string, unknown>;
+    selected_objects: string[];
+    captured_at: string;
+    consistency: Record<string, unknown>;
+    objects: Array<{
+      name: string;
+      columns: Array<{ name: string; type: string }>;
+      schema_hash: string;
+      content_hash: string;
+      row_count: number;
+      preview: Array<Record<string, unknown>>;
+      formula_like_cells: number;
+    }>;
+  };
+};
+
+export type SnapshotListResponse = {
+  items: SnapshotSummary[];
+  total: number;
+};
+
+export type SnapshotPreview = {
+  snapshot_id: string;
+  version: number;
+  object: string;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  cursor: number;
+  limit: number;
+  next_cursor: number | null;
+  preview_row_count: number;
+};
+
+export const getConnectorCapabilities = (subject: string) =>
+  scopedRequest<ConnectorCapabilities>(subject, '/api/v1/connectors/capabilities');
+
+export const listConnections = (subject: string, projectId: string) =>
+  scopedRequest<ConnectionListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/connections`,
+  );
+
+export const createConnection = (
+  subject: string,
+  projectId: string,
+  payload: {
+    name: string;
+    connector_type: string;
+    direction: string;
+    config: Record<string, unknown>;
+    secret_ref: string | null;
+  },
+) =>
+  scopedRequest<ConnectionRecord>(
+    subject,
+    `/api/v1/projects/${projectId}/connections`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
+export const testConnection = (subject: string, projectId: string, connectionId: string) =>
+  scopedRequest<ConnectionHealth>(
+    subject,
+    `/api/v1/projects/${projectId}/connections/${connectionId}/test`,
+    { method: 'POST' },
+  );
+
+export const discoverConnection = (
+  subject: string,
+  projectId: string,
+  connectionId: string,
+  options: Record<string, unknown> = {},
+) =>
+  scopedRequest<DiscoverResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/connections/${connectionId}/discover`,
+    { method: 'POST', body: JSON.stringify({ options }) },
+  );
+
+export const createAcquisition = (
+  subject: string,
+  projectId: string,
+  connectionId: string,
+  options: Record<string, unknown>,
+) =>
+  scopedRequest<AcquisitionJob>(
+    subject,
+    `/api/v1/projects/${projectId}/connections/${connectionId}/acquisitions`,
+    { method: 'POST', body: JSON.stringify({ options }) },
+  );
+
+export const runAcquisition = (subject: string, projectId: string, jobId: string) =>
+  scopedRequest<AcquisitionJob>(
+    subject,
+    `/api/v1/projects/${projectId}/acquisitions/${jobId}/run`,
+    { method: 'POST' },
+  );
+
+export const getAcquisition = (subject: string, projectId: string, jobId: string) =>
+  scopedRequest<AcquisitionJob>(
+    subject,
+    `/api/v1/projects/${projectId}/acquisitions/${jobId}`,
+  );
+
+export const cancelAcquisition = (subject: string, projectId: string, jobId: string) =>
+  scopedRequest<AcquisitionJob>(
+    subject,
+    `/api/v1/projects/${projectId}/acquisitions/${jobId}/cancel`,
+    { method: 'POST' },
+  );
+
+export const listSnapshots = (subject: string, projectId: string) =>
+  scopedRequest<SnapshotListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/snapshots`,
+  );
+
+export const getSnapshotDetail = (subject: string, projectId: string, snapshotId: string) =>
+  scopedRequest<SnapshotDetail>(
+    subject,
+    `/api/v1/projects/${projectId}/snapshots/${snapshotId}`,
+  );
+
+export const getSnapshotPreview = (
+  subject: string,
+  projectId: string,
+  snapshotId: string,
+  objectName: string | null,
+) =>
+  scopedRequest<SnapshotPreview>(
+    subject,
+    `/api/v1/projects/${projectId}/snapshots/${snapshotId}/preview?limit=10${objectName ? `&object_name=${encodeURIComponent(objectName)}` : ''}`,
+  );

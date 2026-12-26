@@ -1,0 +1,90 @@
+{
+  "phase": "P02",
+  "browser": "Chrome via playwright-core",
+  "viewport": "1440x1100",
+  "app_url": "http://127.0.0.1:52381",
+  "api_url": "http://127.0.0.1:52380",
+  "steps": [
+    {
+      "step": "connections_empty_registry",
+      "status": "PASS",
+      "screenshot": "01_connections_empty_registry.png"
+    },
+    {
+      "step": "analyst_csv_health_schema",
+      "status": "PASS",
+      "screenshot": "02_analyst_csv_health_and_schema.png"
+    },
+    {
+      "step": "analyst_snapshot_v1_preview",
+      "status": "PASS",
+      "screenshot": "03_analyst_snapshot_v1_preview.png"
+    },
+    {
+      "step": "analyst_snapshot_v2_history",
+      "status": "PASS",
+      "screenshot": "04_analyst_snapshot_v2_history.png"
+    },
+    {
+      "step": "analyst_redacted_failure",
+      "status": "PASS",
+      "screenshot": "05_analyst_redacted_failure.png"
+    },
+    {
+      "step": "reviewer_readonly_connections",
+      "status": "PASS",
+      "screenshot": "06_reviewer_readonly_connections.png"
+    }
+  ],
+  "api_ui_parity": {
+    "capabilities": {
+      "csv": "test_connection, discover, snapshot, read_page",
+      "postgresql_destination": "test_connection, discover",
+      "denied": [
+        "write",
+        "execute_sql",
+        "network_scan",
+        "continuous_sync"
+      ]
+    },
+    "csv_connection": {
+      "connection_id": "babb5a38-30d2-4977-99ee-c0acd5eb6daa",
+      "endpoint": "synthetic_accounts_p02.csv",
+      "health_read_only": true,
+      "discovered_schema_hash": "1cfce6dc173944e40459a84118dc3dd722679259e9c8c50dc1ef8628a6314131"
+    },
+    "snapshot_v1": {
+      "snapshot_id": "700a08d6-12cb-4db6-a0a9-8c05eb22db02",
+      "version": 1,
+      "row_count": 3,
+      "content_hash": "402775f6c87f0f7f7c58379418cb9be34da2133400b45abd07967cff743a717c",
+      "manifest_sha256": "33a9846733e45573144f8e1731199e8e877c233867bb33dbc460296e20d39d20",
+      "selected_objects": [
+        "synthetic_accounts_p02"
+      ]
+    },
+    "snapshot_v2": {
+      "version": 2,
+      "same_content_hash": true,
+      "new_snapshot_record": true,
+      "v1_retained": true
+    },
+    "redacted_failure": {
+      "code": "WORKSHEET_NOT_FOUND",
+      "message": "The selected worksheet does not exist in the workbook.",
+      "job_id": "99355147-7166-4715-bd1a-32f81383f733"
+    },
+    "reviewer_read_only": {
+      "snapshots_visible": 2,
+      "new_connection_action_hidden": true,
+      "acquire_action_hidden": true
+    }
+  },
+  "console_errors": [],
+  "expected_network_console_entries": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+  ],
+  "expected_network_note": "Includes the intentional invalid-worksheet 422 response and browser favicon 404; no JavaScript page errors occurred.",
+  "ui_walkthrough_passed": true
+}

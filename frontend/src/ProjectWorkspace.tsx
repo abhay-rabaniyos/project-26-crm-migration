@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DemoScenario } from './api';
+import ConnectionWorkspace from './ConnectionWorkspace';
 import {
   ApiRequestError,
   archiveProject,
@@ -24,7 +25,7 @@ import {
   WorkflowRun,
 } from './projectApi';
 
-type Tab = 'overview' | 'analyses' | 'reviews' | 'audit';
+type Tab = 'overview' | 'connections' | 'analyses' | 'reviews' | 'audit';
 
 const DEV_IDENTITIES = [
   { subject: 'dev.analyst.alpha', label: 'Analyst · Alpha tenant' },
@@ -39,6 +40,7 @@ const DEV_IDENTITIES = [
 
 const TAB_LABELS: Record<Tab, string> = {
   overview: 'Overview',
+  connections: 'Connections',
   analyses: 'Analyses',
   reviews: 'Drafts & reviews',
   audit: 'Project audit',
@@ -210,7 +212,9 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
   const canReview =
     me?.membership_role === 'REVIEWER' && grantRole === 'REVIEWER' && isActive;
   const canLifecycle = me?.membership_role === 'ADMIN' && grantRole === 'ADMIN';
-  const tabs: Tab[] = hasAccess ? ['overview', 'analyses', 'reviews', 'audit'] : [];
+  const tabs: Tab[] = hasAccess
+    ? ['overview', 'connections', 'analyses', 'reviews', 'audit']
+    : [];
 
   const refreshProject = () => setProjectRefreshToken((value) => value + 1);
 
@@ -1012,6 +1016,14 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                     ))}
                   </nav>
                   {tab === 'overview' && renderOverview()}
+                  {tab === 'connections' && selectedProject && (
+                    <ConnectionWorkspace
+                      subject={subject}
+                      projectId={selectedProject.id}
+                      canManage={Boolean(canAnalyze)}
+                      projectActive={isActive}
+                    />
+                  )}
                   {tab === 'analyses' && renderAnalyses()}
                   {tab === 'reviews' && renderReviews()}
                   {tab === 'audit' && renderAudit()}

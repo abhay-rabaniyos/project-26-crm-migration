@@ -1,0 +1,330 @@
+{
+  "phase": "P02",
+  "run_id": "e062bf2fb7",
+  "app_database": "p26_p02_app_e062bf2fb7",
+  "source_database": "p26_p02_src_e062bf2fb7",
+  "destination_database": "p26_p02_dst_e062bf2fb7",
+  "read_only_role": "p26_p02_ro_e062bf2fb7",
+  "checks": [
+    {
+      "name": "clean migration applied 0001-0005",
+      "passed": true,
+      "detail": "5 migrations applied on clean PostgreSQL database"
+    },
+    {
+      "name": "repeat migration skipped all files",
+      "passed": true,
+      "detail": "SKIPPED 0001/0002/0003/0004/0005; exit 0"
+    },
+    {
+      "name": "database schema counts after 0005 recorded",
+      "passed": true,
+      "detail": {
+        "tables": 13,
+        "constraints": 113,
+        "triggers": 13
+      }
+    },
+    {
+      "name": "read-only role has SELECT only; all source and destination DML denied",
+      "passed": true,
+      "detail": {
+        "source": {
+          "select_count": 2,
+          "insert": "DENIED: InsufficientPrivilege",
+          "update": "DENIED: InsufficientPrivilege",
+          "delete": "DENIED: InsufficientPrivilege",
+          "create_table": "DENIED: InsufficientPrivilege",
+          "drop_table": "DENIED: InsufficientPrivilege"
+        },
+        "destination": {
+          "select_count": 1,
+          "insert": "DENIED: InsufficientPrivilege",
+          "update": "DENIED: InsufficientPrivilege",
+          "delete": "DENIED: InsufficientPrivilege"
+        }
+      }
+    },
+    {
+      "name": "capability registry available and write capabilities denied",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "connector_types": [
+          "CSV",
+          "POSTGRESQL",
+          "XLSX"
+        ]
+      }
+    },
+    {
+      "name": "CSV connection registered",
+      "passed": true,
+      "detail": {
+        "status": 201,
+        "connection_id": "8d2e5b96-dcbb-4db3-95b3-56635683fb27"
+      }
+    },
+    {
+      "name": "CSV health read-only",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "health": {
+          "connector_type": "CSV",
+          "status": "ok",
+          "read_only": true,
+          "endpoint_label": "fixture:synthetic_accounts_p02.csv",
+          "tls_mode": "not_applicable",
+          "detail": "Synthetic CSV fixture is readable and passes header checks.",
+          "column_count": 3
+        }
+      }
+    },
+    {
+      "name": "CSV schema discovered",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "schema_hash": "1cfce6dc173944e40459a84118dc3dd722679259e9c8c50dc1ef8628a6314131",
+        "columns": [
+          "account_id",
+          "name",
+          "created_on"
+        ]
+      }
+    },
+    {
+      "name": "CSV snapshot acquired",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "job_status": "COMPLETED",
+        "rows": 3
+      }
+    },
+    {
+      "name": "CSV snapshot v1 provenance hashes recorded",
+      "passed": true,
+      "detail": {
+        "version": 1,
+        "schema_hash": "fa8868afb521585985d18ebb66a74762b323994c4cf5876d80eefd8de9cf16da",
+        "content_hash": "402775f6c87f0f7f7c58379418cb9be34da2133400b45abd07967cff743a717c",
+        "manifest_sha256": "8fde398eaf7fa7521e2144cacdae91da8d908d80c652369b598b56feb5ed4363",
+        "row_count": 3
+      }
+    },
+    {
+      "name": "XLSX connection registered",
+      "passed": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "name": "XLSX single-worksheet snapshot acquired",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "rows": 3
+      }
+    },
+    {
+      "name": "XLSX unknown worksheet fails closed",
+      "passed": true,
+      "detail": {
+        "status": 422,
+        "code": "WORKSHEET_NOT_FOUND"
+      }
+    },
+    {
+      "name": "PostgreSQL read-only source registered",
+      "passed": true,
+      "detail": {
+        "status": 201,
+        "connection_id": "6cefbe41-0a8a-407d-9426-cd80c5806b3d"
+      }
+    },
+    {
+      "name": "PostgreSQL health read-only",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "health": {
+          "connector_type": "POSTGRESQL",
+          "status": "ok",
+          "read_only": true,
+          "endpoint_label": "postgresql://127.0.0.1:5432/p26_p02_src_e062bf2fb7",
+          "tls_mode": "disable",
+          "detail": "Read-only PostgreSQL session established.",
+          "database_role": "p26_p02_ro_e062bf2fb7",
+          "tls_in_use": null
+        }
+      }
+    },
+    {
+      "name": "PostgreSQL catalog discovered",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "objects": [
+          "public.accounts",
+          "public.contacts"
+        ]
+      }
+    },
+    {
+      "name": "PostgreSQL snapshot acquired",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "rows": 3
+      }
+    },
+    {
+      "name": "PostgreSQL snapshot records REPEATABLE READ consistency token",
+      "passed": true,
+      "detail": {
+        "content_hash": "0cfd9d1543760d830d81dbdfabefefef28fcd0d1d34e64665a2552b81bd762e7",
+        "consistency": {
+          "isolation": "REPEATABLE READ",
+          "read_only": true,
+          "server_version": "PostgreSQL 16.16",
+          "consistency_token": "6231:6231:"
+        }
+      }
+    },
+    {
+      "name": "destination metadata inspection read-only",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "objects": [
+          "public.target_accounts"
+        ]
+      }
+    },
+    {
+      "name": "destination snapshot capability fails closed",
+      "passed": true,
+      "detail": {
+        "status": 409,
+        "code": "CAPABILITY_NOT_SUPPORTED"
+      }
+    },
+    {
+      "name": "external source and destination records unchanged",
+      "passed": true,
+      "detail": {
+        "source_rows": [
+          [
+            "A01",
+            "Northwind Demo"
+          ],
+          [
+            "A02",
+            "Bluewater Demo"
+          ]
+        ],
+        "source_tables": [
+          "accounts",
+          "contacts"
+        ],
+        "destination_rows": [
+          [
+            "T01",
+            "Destination Row"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "fresh API process started on same database",
+      "passed": true,
+      "detail": {
+        "old_pid": 25496,
+        "new_pid": 37864
+      }
+    },
+    {
+      "name": "snapshot evidence retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "version": 1,
+        "content_hash": "402775f6c87f0f7f7c58379418cb9be34da2133400b45abd07967cff743a717c"
+      }
+    },
+    {
+      "name": "re-read after restart creates new version without replacing history",
+      "passed": true,
+      "detail": {
+        "second_version": 2,
+        "same_content_hash": true,
+        "new_snapshot_id": true
+      }
+    },
+    {
+      "name": "sanitized preview retained after restart",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "preview_rows": 3
+      }
+    },
+    {
+      "name": "connector audit events retained and append-only",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "actions": [
+          "CONNECTION_CREATED",
+          "CONNECTION_TESTED",
+          "SCHEMA_DISCOVERED",
+          "SNAPSHOT_ACQUIRED",
+          "SNAPSHOT_ACQUISITION_FAILED"
+        ]
+      }
+    },
+    {
+      "name": "reviewer reads connections without credentials",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "total": 4
+      }
+    }
+  ],
+  "database_permissions": {
+    "source": {
+      "select_count": 2,
+      "insert": "DENIED: InsufficientPrivilege",
+      "update": "DENIED: InsufficientPrivilege",
+      "delete": "DENIED: InsufficientPrivilege",
+      "create_table": "DENIED: InsufficientPrivilege",
+      "drop_table": "DENIED: InsufficientPrivilege"
+    },
+    "destination": {
+      "select_count": 1,
+      "insert": "DENIED: InsufficientPrivilege",
+      "update": "DENIED: InsufficientPrivilege",
+      "delete": "DENIED: InsufficientPrivilege"
+    }
+  },
+  "passed": true,
+  "schema_counts": {
+    "tables": 13,
+    "constraints": 113,
+    "triggers": 13
+  },
+  "snapshots_before_restart": {
+    "csv_snapshot_id": "363ab88b-6376-4eb5-96b2-1fd4b78feced",
+    "csv_content_hash": "402775f6c87f0f7f7c58379418cb9be34da2133400b45abd07967cff743a717c",
+    "csv_manifest_sha256": "8fde398eaf7fa7521e2144cacdae91da8d908d80c652369b598b56feb5ed4363",
+    "pg_snapshot_id": "153da28c-c96a-4300-b2cd-4a961220c160",
+    "pg_content_hash": "0cfd9d1543760d830d81dbdfabefefef28fcd0d1d34e64665a2552b81bd762e7"
+  },
+  "old_pid": 25496,
+  "new_pid": 37864,
+  "timestamp": "2026-12-26T06:42:55Z"
+}
