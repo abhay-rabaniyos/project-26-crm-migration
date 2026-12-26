@@ -58,13 +58,13 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 
 | Area | Implementation |
 | --- | --- |
-| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0003` and a SHA-256 checksum ledger. |
+| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0004` and a SHA-256 checksum ledger. |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 and the accepted LangGraph advisory workflow. |
 | Frontend | React, TypeScript and Vite. Includes the P01 project workspace and the separate legacy AA008 demo view. |
 | Identity | Development-only synthetic identity header `X-Synthetic-User-Subject`. Production authentication is not implemented. |
 | Tenant scope | Every scoped query applies the resolved `tenant_id`. Project resources also apply `project_id`. |
 | Authorization | Explicit `project_grants` row required for every project action. ADMIN does not bypass assignment. |
-| Reviewer independence | ANALYST creates drafts. REVIEWER decides drafts with a different user identity. Self-approval and duplicate decisions are denied. |
+| Review submission | ANALYST authors create a `DRAFT` and submit it to `IN_REVIEW`. REVIEWER with a different user identity then approves or rejects the submitted draft. Decisions before submission, self-approval and duplicate decisions are denied. |
 | Lifecycle | ADMIN with ADMIN project grant archives and reopens projects with a required reason. Archived projects block new work and keep evidence readable. |
 | Persistent evidence | `workflow_runs`, `mapping_drafts`, `approvals` and `audit_events` are stored in PostgreSQL. |
 | Audit | Project-scoped append-only PostgreSQL audit history. Secret values are redacted. Legacy global audit stays separate. |
@@ -84,7 +84,9 @@ Migration `0003_authorization_integrity_guards.sql` adds:
 - Terminal draft state guards.
 - Database guards that reject new work when the owning project is archived.
 
-After all three migrations, PostgreSQL has 10 public tables, 77 constraints and 7 application triggers.
+Migration `0004_mapping_submission_review_workflow.sql` adds the explicit `IN_REVIEW` state. The database guards allow only `DRAFT -> IN_REVIEW -> APPROVED or REJECTED`, and approvals require a draft in `IN_REVIEW`.
+
+After all four migrations, PostgreSQL has 10 public tables, 77 constraints and 8 application triggers.
 
 ## PostgreSQL setup and migrations
 

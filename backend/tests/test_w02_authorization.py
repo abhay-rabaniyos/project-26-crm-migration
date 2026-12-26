@@ -48,6 +48,13 @@ def _draft(database_url, workflow_id, subject=ALPHA_ANALYST, project_id=ALPHA_PR
     )
 
 
+def _submit(draft_id, subject=ALPHA_ANALYST, project_id=ALPHA_PROJECT):
+    return client.post(
+        f"/api/v1/projects/{project_id}/mapping-drafts/{draft_id}/submit",
+        headers={HEADER: subject},
+    )
+
+
 def test_analyst_can_draft_but_cannot_approve(monkeypatch, seeded_database_url):
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
@@ -90,6 +97,9 @@ def test_reviewer_can_approve_another_users_mapping_draft(
     _enable(monkeypatch, seeded_database_url)
     workflow_id = _analyze(seeded_database_url).json()["workflow_id"]
     draft = _draft(seeded_database_url, workflow_id).json()
+    submitted = _submit(draft["id"])
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
 
     approved = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
@@ -156,6 +166,9 @@ def test_reviewer_cannot_approve_own_draft(monkeypatch, seeded_database_url):
     draft = _draft(
         seeded_database_url, workflow_id, subject=ALPHA_REVIEWER
     ).json()
+    submitted = _submit(draft["id"], subject=ALPHA_REVIEWER)
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
 
     with psycopg.connect(seeded_database_url, autocommit=True) as connection:
         connection.execute(
@@ -185,7 +198,7 @@ def test_reviewer_cannot_approve_own_draft(monkeypatch, seeded_database_url):
             "SELECT status FROM mapping_drafts WHERE id = %s",
             (draft["id"],),
         ).fetchone()[0]
-    assert status == "DRAFT"
+    assert status == "IN_REVIEW"
 
 
 def test_operator_cannot_approve_any_run_including_own(monkeypatch, seeded_database_url):
@@ -315,6 +328,7 @@ def test_reviewer_rejection_requires_reason_and_is_final(monkeypatch, seeded_dat
     _enable(monkeypatch, seeded_database_url)
     workflow_id = _analyze(seeded_database_url).json()["workflow_id"]
     draft = _draft(seeded_database_url, workflow_id).json()
+    assert _submit(draft["id"]).status_code == 200
 
     missing_reason = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",

@@ -173,12 +173,13 @@ def main() -> int:
                 print(migration.stderr, file=sys.stderr)
                 return 1
             check(
-                "clean migration applied 0001-0003",
+                "clean migration applied 0001-0004",
                 "APPLIED 0001" in migration.stdout
                 and "APPLIED 0002" in migration.stdout
                 and "APPLIED 0003" in migration.stdout
+                and "APPLIED 0004" in migration.stdout
                 and migration.returncode == 0,
-                "3 migrations applied on clean PostgreSQL database",
+                "4 migrations applied on clean PostgreSQL database",
             )
             repeat = subprocess.run(
                 [sys.executable, "-m", "app.db.migrate"],
@@ -191,8 +192,8 @@ def main() -> int:
             print(repeat.stdout.strip())
             check(
                 "repeat migration skipped all files",
-                repeat.returncode == 0 and repeat.stdout.count("SKIPPED") == 3,
-                "SKIPPED 0001/0002/0003; exit 0",
+                repeat.returncode == 0 and repeat.stdout.count("SKIPPED") == 4,
+                "SKIPPED 0001/0002/0003/0004; exit 0",
             )
             with psycopg.connect(temp_url) as connection:
                 schema_counts = connection.execute(
@@ -211,8 +212,8 @@ def main() -> int:
                 f"triggers={schema_counts[2]}"
             )
             check(
-                "database schema counts after 0003",
-                tuple(schema_counts) == (10, 77, 7),
+                "database schema counts after 0004",
+                tuple(schema_counts) == (10, 77, 8),
                 {
                     "tables": schema_counts[0],
                     "constraints": schema_counts[1],
@@ -253,6 +254,14 @@ def main() -> int:
             draft_id = draft["id"]
             artifact_sha256 = draft["artifact_sha256"]
 
+            status, submitted = request_json(
+                base,
+                "POST",
+                f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_id}/submit",
+                subject=ALPHA_ANALYST,
+            )
+            check("draft submitted for review before restart", status == 200 and submitted.get("status") == "IN_REVIEW", {"status": status, "draft_status": submitted.get("status")})
+
             status, approval = request_json(
                 base,
                 "POST",
@@ -278,7 +287,7 @@ def main() -> int:
 
             status, audit_before = request_json(base, "GET", f"/api/v1/projects/{ALPHA_PROJECT}/audit", subject=ALPHA_ADMIN)
             actions_before = [item["action"] for item in audit_before["items"]] if status == 200 else []
-            check("audit recorded before restart", status == 200 and {"ADVISORY_ANALYSIS_RECORDED", "MAPPING_DRAFT_CREATED", "MAPPING_APPROVED", "PROJECT_ARCHIVED"} <= set(actions_before), {"status": status, "actions": actions_before})
+            check("audit recorded before restart", status == 200 and {"ADVISORY_ANALYSIS_RECORDED", "MAPPING_DRAFT_CREATED", "MAPPING_DRAFT_SUBMITTED", "MAPPING_APPROVED", "PROJECT_ARCHIVED"} <= set(actions_before), {"status": status, "actions": actions_before})
 
             stop_api(process)
             process = None

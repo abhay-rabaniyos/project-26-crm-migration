@@ -91,6 +91,12 @@ def test_scope_direct_id_list_read_and_mutation_isolation(
     )
     assert draft.status_code == 201
     draft_body = draft.json()
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_body['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft_body['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},

@@ -306,6 +306,103 @@ def get_mapping_draft(
     return draft
 
 
+def submit_mapping_draft(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    draft_id: UUID,
+    *,
+    correlation_id: str | None = None,
+) -> MappingDraft:
+    """Author submits their DRAFT mapping draft for independent review."""
+    require_project_access(
+        connection,
+        scope,
+        project_id,
+        action="MAPPING_DRAFT_SUBMIT",
+        allowed_roles={"ANALYST"},
+        require_active=True,
+        correlation_id=correlation_id,
+    )
+    repository = WorkflowRepository(connection)
+    denied_reason: str | None = None
+    try:
+        with connection.transaction():
+            _lock_active_project(connection, scope, project_id)
+            draft = repository.get_draft(
+                scope,
+                project_id,
+                draft_id,
+                for_update=True,
+            )
+            if draft is None:
+                raise ApiError(
+                    404,
+                    "MAPPING_DRAFT_NOT_FOUND",
+                    "Mapping draft was not found.",
+                )
+            if draft.author_user_id != scope.user_id:
+                denied_reason = "MAPPING_DRAFT_NOT_AUTHOR"
+                raise ApiError(
+                    403,
+                    "MAPPING_DRAFT_NOT_AUTHOR",
+                    "Only the draft author can submit it for review.",
+                )
+            if draft.status == "IN_REVIEW":
+                denied_reason = "MAPPING_ALREADY_SUBMITTED"
+                raise ApiError(
+                    409,
+                    "MAPPING_ALREADY_SUBMITTED",
+                    "The mapping draft is already submitted for review.",
+                )
+            if draft.status in ("APPROVED", "REJECTED"):
+                denied_reason = "MAPPING_ALREADY_DECIDED"
+                raise ApiError(
+                    409,
+                    "MAPPING_ALREADY_DECIDED",
+                    "The mapping draft already has a final decision.",
+                )
+            submitted = repository.set_draft_status(
+                scope,
+                project_id,
+                draft_id,
+                "IN_REVIEW",
+            )
+            _audit(
+                connection,
+                scope,
+                project_id,
+                action="MAPPING_DRAFT_SUBMITTED",
+                entity_type="MAPPING_DRAFT",
+                entity_id=draft_id,
+                correlation_id=correlation_id,
+                metadata={
+                    "draft_id": draft_id,
+                    "artifact_sha256": submitted.artifact_sha256,
+                    "status": submitted.status,
+                    "author_user_id": submitted.author_user_id,
+                },
+            )
+            return submitted
+    except ApiError as exc:
+        if denied_reason is None and exc.code == "PROJECT_ARCHIVED":
+            denied_reason = "PROJECT_ARCHIVED"
+        if denied_reason is not None:
+            record_audit_event(
+                connection,
+                tenant_id=scope.tenant_id,
+                project_id=project_id,
+                actor_user_id=scope.user_id,
+                actor_membership_id=scope.membership_id,
+                action="MAPPING_SUBMISSION_DENIED",
+                entity_type="MAPPING_DRAFT",
+                entity_id=draft_id,
+                correlation_id=correlation_id,
+                metadata={"reason_code": denied_reason},
+            )
+        raise
+
+
 def decide_mapping_draft(
     connection: psycopg.Connection,
     scope: ScopeContext,
@@ -351,7 +448,14 @@ def decide_mapping_draft(
                     "SELF_APPROVAL_FORBIDDEN",
                     "A reviewer cannot decide on their own mapping draft.",
                 )
-            if draft.status != "DRAFT":
+            if draft.status == "DRAFT":
+                denied_reason = "MAPPING_NOT_IN_REVIEW"
+                raise ApiError(
+                    409,
+                    "MAPPING_NOT_IN_REVIEW",
+                    "The mapping draft must be submitted for review before a decision.",
+                )
+            if draft.status != "IN_REVIEW":
                 denied_reason = "MAPPING_ALREADY_DECIDED"
                 raise ApiError(
                     409,

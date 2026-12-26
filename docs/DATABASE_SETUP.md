@@ -177,7 +177,7 @@ Migration `0002_project_workflow_approval_audit.sql` adds archive fields,
 
 | Work item | Backend behavior |
 | --- | --- |
-| W02 grants and reviewer independence | Every workspace action resolves the tenant and an explicit `project_grants` row for the membership. Missing assignment returns `403 PROJECT_ASSIGNMENT_REQUIRED`; ADMIN does not bypass it. ANALYST (`ANALYST` membership and grant roles) creates advisory runs and mapping drafts. REVIEWER (`REVIEWER` role and grant) decides drafts and cannot decide their own draft (`403 SELF_APPROVAL_FORBIDDEN`). OPERATOR and ADMIN cannot approve. |
+| W02 grants and reviewer independence | Every workspace action resolves the tenant and an explicit `project_grants` row for the membership. Missing assignment returns `403 PROJECT_ASSIGNMENT_REQUIRED`; ADMIN does not bypass it. ANALYST (`ANALYST` membership and grant roles) creates advisory runs and mapping drafts, then submits the authored draft to `IN_REVIEW`. REVIEWER (`REVIEWER` role and grant) decides only submitted drafts and cannot decide their own draft (`403 SELF_APPROVAL_FORBIDDEN`). OPERATOR and ADMIN cannot approve. |
 | W03 lifecycle and durable audit | `POST /api/v1/projects/{project_id}/archive` and `.../reopen` require ADMIN membership and ADMIN project grant. Archive blocks new analysis, draft and approval actions with `409 PROJECT_ARCHIVED`; approved evidence and audit history stay readable. `GET /api/v1/projects/{project_id}/summary` returns scoped state counts. Audit events are written in PostgreSQL and cannot be updated or deleted. |
 | W04 advisory compatibility | `POST /api/v1/projects/{project_id}/analyses` runs the accepted five-agent workflow behind `app/services/advisory.py`, persists scoped evidence and returns the unchanged `MigrationResult` shape. The legacy development demo entry point uses the same service. Project-scoped runs never enter the legacy in-memory `AUDIT_LOG`. |
 | P01 workspace UI | `frontend/src/ProjectWorkspace.tsx` is the default React/TypeScript view. It lists and selects projects, displays identity/state/summary, role-aware actions, create/archive/reopen with required reasons, reviewer decisions bound to artifact digests, project audit history and explicit denied/loading/empty/error states. The legacy AA008 demo is preserved separately in `LegacyApp.tsx`. |
@@ -186,8 +186,10 @@ Migration `0003_authorization_integrity_guards.sql` adds composite identity
 foreign keys for draft author, approver and audit actor; approval binding to
 the exact draft artifact digest and author; immutable workflow, approval and
 finalized-draft guards; terminal draft transition guards; and active-project
-insert guards. After 0003 the schema has 10 tables, 77 constraints and 7
-triggers.
+insert guards. Migration `0004_mapping_submission_review_workflow.sql` adds
+the explicit `IN_REVIEW` submission state and database guards for the
+`DRAFT -> IN_REVIEW -> APPROVED or REJECTED` lifecycle. After 0004 the schema
+has 10 tables, 77 constraints and 8 triggers.
 
 Workspace endpoints (all require the development identity header in local mode):
 
@@ -201,7 +203,8 @@ Workspace endpoints (all require the development identity header in local mode):
 | `POST /api/v1/projects/{project_id}/mapping-drafts` | ANALYST; creates draft from stored `workflow_id` |
 | `GET /api/v1/projects/{project_id}/mapping-drafts` | Any explicit project grant |
 | `GET /api/v1/projects/{project_id}/mapping-drafts/{draft_id}` | Any explicit project grant |
-| `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/approvals` | REVIEWER, different user from draft author; request must include current `artifact_sha256` (stale digest -> `409 STALE_MAPPING_ARTIFACT`) |
+| `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/submit` | ANALYST who authored the draft; moves `DRAFT` to `IN_REVIEW` (repeat -> `409 MAPPING_ALREADY_SUBMITTED`) |
+| `POST /api/v1/projects/{project_id}/mapping-drafts/{draft_id}/approvals` | REVIEWER, different user from draft author, draft must be `IN_REVIEW` (`409 MAPPING_NOT_IN_REVIEW` otherwise); request must include current `artifact_sha256` (stale digest -> `409 STALE_MAPPING_ARTIFACT`) |
 | `GET /api/v1/projects/{project_id}/audit` | Any explicit project grant |
 | `GET /api/v1/projects/{project_id}/summary` | Any explicit project grant |
 | `POST /api/v1/projects/{project_id}/archive` | ADMIN with ADMIN project grant; active project only; non-blank `reason` required (`422` otherwise) |

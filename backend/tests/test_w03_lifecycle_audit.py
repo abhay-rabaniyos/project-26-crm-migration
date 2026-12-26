@@ -42,6 +42,11 @@ def _approved_draft(database_url):
         json={"workflow_id": workflow_id},
     )
     assert draft.status_code == 201
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft.json()['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft.json()['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},
@@ -239,6 +244,12 @@ def test_archive_blocks_reviewer_decision(monkeypatch, seeded_database_url):
         headers={HEADER: ALPHA_ANALYST},
         json={"workflow_id": analysis["workflow_id"]},
     ).json()
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
     client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/archive",
         headers={HEADER: ALPHA_ADMIN},
@@ -326,6 +337,11 @@ def test_audit_redacts_secret_values_and_is_tenant_scoped(
         headers={HEADER: ALPHA_ANALYST},
         json={"workflow_id": analysis.json()["workflow_id"]},
     ).json()
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},

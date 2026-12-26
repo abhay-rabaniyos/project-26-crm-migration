@@ -18,6 +18,7 @@ import {
   ProjectSummary,
   reopenProject,
   runProjectAnalysis,
+  submitProjectDraft,
   AuditEvent,
   MappingDraft,
   WorkflowRun,
@@ -250,7 +251,25 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
     try {
       const created = await createProjectDraft(subject, selectedProject.id, workflowId);
       setNotice(
-        `Mapping draft ${shortId(created.id)} created for review with artifact ${shortId(created.artifact_sha256)}.`,
+        `Mapping draft ${shortId(created.id)} created as DRAFT with artifact ${shortId(created.artifact_sha256)}. Submit it for review when ready.`,
+      );
+      refreshProject();
+    } catch (cause) {
+      setPageError(messageOf(cause));
+    } finally {
+      setActionBusy('');
+    }
+  };
+
+  const submitDraft = async (draft: MappingDraft) => {
+    if (!selectedProject || !canAnalyze) return;
+    setActionBusy(`submit:${draft.id}`);
+    setPageError('');
+    setNotice('');
+    try {
+      const submitted = await submitProjectDraft(subject, selectedProject.id, draft.id);
+      setNotice(
+        `Mapping draft ${shortId(submitted.id)} submitted for review with artifact ${shortId(submitted.artifact_sha256)}.`,
       );
       refreshProject();
     } catch (cause) {
@@ -592,8 +611,11 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
             <div className="p01-list">
               {[...drafts].reverse().map((draft) => {
                 const ownDraft = draft.author_user_id === me.user_id;
-                const pending = draft.status === 'DRAFT';
-                const canDecide = Boolean(canReview) && pending && !ownDraft;
+                const isDraft = draft.status === 'DRAFT';
+                const inReview = draft.status === 'IN_REVIEW';
+                const activeProject = selectedProject.status === 'ACTIVE';
+                const canSubmit = Boolean(canAnalyze) && isDraft && ownDraft && activeProject;
+                const canDecide = Boolean(canReview) && inReview && !ownDraft;
                 const reason = reviewReasons[draft.id] ?? '';
                 return (
                   <article className="p01-item" key={draft.id} data-testid={`draft-${draft.id}`}>
@@ -610,17 +632,44 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                       <span>Author user</span>
                       <code>{draft.author_user_id}</code>
                     </div>
-                    {pending && selectedProject.status === 'ARCHIVED' && (
+                    {isDraft && !activeProject && (
+                      <div className="p01-muted-note">
+                        Archived project: this draft cannot be submitted for review.
+                      </div>
+                    )}
+                    {canSubmit && (
+                      <div className="p01-button-row">
+                        <button
+                          data-testid={`submit-draft-${draft.id}`}
+                          className="p01-primary-button"
+                          disabled={Boolean(actionBusy)}
+                          onClick={() => submitDraft(draft)}
+                        >
+                          {actionBusy === `submit:${draft.id}` ? 'Submitting…' : 'Submit for review'}
+                        </button>
+                      </div>
+                    )}
+                    {isDraft && activeProject && ownDraft && !canAnalyze && (
+                      <div className="p01-muted-note">
+                        Only an ANALYST membership with an ANALYST project grant can submit this draft.
+                      </div>
+                    )}
+                    {isDraft && activeProject && !ownDraft && (
+                      <div className="p01-muted-note">
+                        This draft is not submitted for review yet. The author must submit it first.
+                      </div>
+                    )}
+                    {inReview && !activeProject && (
                       <div className="p01-muted-note">
                         Archived project: reviewer decisions are blocked.
                       </div>
                     )}
-                    {pending && selectedProject.status === 'ACTIVE' && ownDraft && (
+                    {inReview && activeProject && ownDraft && (
                       <div className="p01-muted-note">
                         You authored this draft. Reviewer independence blocks a self-decision.
                       </div>
                     )}
-                    {pending && selectedProject.status === 'ACTIVE' && !canReview && !ownDraft && (
+                    {inReview && activeProject && !canReview && !ownDraft && (
                       <div className="p01-muted-note">
                         Read-only view. Only a REVIEWER membership with a REVIEWER project grant can decide.
                       </div>

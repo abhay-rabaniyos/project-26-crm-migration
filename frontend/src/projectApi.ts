@@ -97,7 +97,7 @@ export type MappingDraft = {
   author_membership_id: string;
   author_user_id: string;
   artifact_sha256: string;
-  status: 'DRAFT' | 'APPROVED' | 'REJECTED';
+  status: 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED';
   created_at: string;
   updated_at: string;
 };
@@ -229,6 +229,17 @@ export const createProjectDraft = (
     subject,
     `/api/v1/projects/${projectId}/mapping-drafts`,
     { method: 'POST', body: JSON.stringify({ workflow_id: workflowId }) },
+  );
+
+export const submitProjectDraft = (
+  subject: string,
+  projectId: string,
+  draftId: string,
+) =>
+  scopedRequest<MappingDraft>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-drafts/${draftId}/submit`,
+    { method: 'POST' },
   );
 
 export const decideProjectDraft = (

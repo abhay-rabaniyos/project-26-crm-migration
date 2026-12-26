@@ -72,6 +72,12 @@ def test_stale_artifact_digest_is_rejected_and_audited(
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
 
     response = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
@@ -102,7 +108,7 @@ def test_stale_artifact_digest_is_rejected_and_audited(
             (ALPHA_PROJECT,),
         ).fetchone()
     assert approval_count == 0
-    assert status == "DRAFT"
+    assert status == "IN_REVIEW"
     assert audit is not None
     assert audit[1]["reason_code"] == "STALE_MAPPING_ARTIFACT"
 
@@ -113,6 +119,11 @@ def test_direct_database_rejects_identity_and_artifact_mismatches(
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
 
     with psycopg.connect(seeded_database_url) as connection:
         run_id = connection.execute(
@@ -296,6 +307,12 @@ def test_concurrent_approvals_allow_exactly_one_final_decision(
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
     barrier = Barrier(2)
 
     def approve():
@@ -337,12 +354,140 @@ def test_concurrent_approvals_allow_exactly_one_final_decision(
     assert audit_actions.count("MAPPING_APPROVAL_DENIED") >= 1
 
 
+def test_submission_transition_controls_reviewer_decision(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    analysis = _analyze(seeded_database_url)
+    draft = _draft(analysis["workflow_id"])
+
+    premature = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json=_approval_body(draft, reason="Decision before submission"),
+    )
+    assert premature.status_code == 409
+    assert premature.json()["error"]["code"] == "MAPPING_NOT_IN_REVIEW"
+
+    reviewer_submit = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_REVIEWER},
+    )
+    assert reviewer_submit.status_code == 403
+    assert reviewer_submit.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "IN_REVIEW"
+    assert submitted.json()["artifact_sha256"] == draft["artifact_sha256"]
+
+    duplicate_submit = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert duplicate_submit.status_code == 409
+    assert duplicate_submit.json()["error"]["code"] == "MAPPING_ALREADY_SUBMITTED"
+
+    approved = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json=_approval_body(draft),
+    )
+    assert approved.status_code == 201
+
+    submit_after_decision = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submit_after_decision.status_code == 409
+    assert submit_after_decision.json()["error"]["code"] == "MAPPING_ALREADY_DECIDED"
+
+    with psycopg.connect(seeded_database_url) as connection:
+        draft_status = connection.execute(
+            "SELECT status FROM mapping_drafts WHERE id = %s",
+            (draft["id"],),
+        ).fetchone()[0]
+        approval_count = connection.execute(
+            "SELECT COUNT(*) FROM approvals WHERE draft_id = %s",
+            (draft["id"],),
+        ).fetchone()[0]
+        actions = [
+            row[0]
+            for row in connection.execute(
+                "SELECT action FROM audit_events WHERE project_id = %s",
+                (ALPHA_PROJECT,),
+            ).fetchall()
+        ]
+    assert draft_status == "APPROVED"
+    assert approval_count == 1
+    assert "MAPPING_DRAFT_SUBMITTED" in actions
+    assert "MAPPING_SUBMISSION_DENIED" in actions
+    assert actions.count("MAPPING_APPROVAL_DENIED") >= 1
+
+
+def test_direct_database_enforces_submission_transition(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    analysis = _analyze(seeded_database_url)
+    draft = _draft(analysis["workflow_id"])
+
+    with psycopg.connect(seeded_database_url) as connection:
+        with pytest.raises(psycopg.errors.RaiseException, match="DRAFT to IN_REVIEW"):
+            connection.execute(
+                "UPDATE mapping_drafts SET status = 'APPROVED' WHERE id = %s",
+                (draft["id"],),
+            )
+        connection.rollback()
+
+        with pytest.raises(psycopg.errors.RaiseException, match="MAPPING_NOT_IN_REVIEW"):
+            connection.execute(
+                """
+                INSERT INTO approvals (
+                    tenant_id, project_id, draft_id, artifact_sha256,
+                    author_user_id, approver_membership_id, approver_user_id,
+                    decision, reason
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'APPROVED', 'Direct write')
+                """,
+                (
+                    ALPHA_TENANT,
+                    ALPHA_PROJECT,
+                    draft["id"],
+                    draft["artifact_sha256"],
+                    ALPHA_ANALYST_USER,
+                    ALPHA_REVIEWER_MEMBERSHIP,
+                    ALPHA_REVIEWER_USER,
+                ),
+            )
+        connection.rollback()
+
+        connection.execute(
+            "UPDATE mapping_drafts SET status = 'IN_REVIEW' WHERE id = %s",
+            (draft["id"],),
+        )
+        with pytest.raises(psycopg.errors.RaiseException, match="APPROVED or REJECTED"):
+            connection.execute(
+                "UPDATE mapping_drafts SET status = 'DRAFT' WHERE id = %s",
+                (draft["id"],),
+            )
+        connection.rollback()
+
+
 def test_evidence_and_decisions_are_immutable_through_direct_database_writes(
     monkeypatch, seeded_database_url
 ):
     _enable(monkeypatch, seeded_database_url)
     analysis = _analyze(seeded_database_url)
     draft = _draft(analysis["workflow_id"])
+    submitted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/submit",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert submitted.status_code == 200
     approval = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-drafts/{draft['id']}/approvals",
         headers={HEADER: ALPHA_REVIEWER},

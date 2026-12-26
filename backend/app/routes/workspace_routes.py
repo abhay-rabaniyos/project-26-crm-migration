@@ -348,6 +348,28 @@ def get_mapping_draft(
 
 
 @router.post(
+    "/projects/{project_id}/mapping-drafts/{draft_id}/submit",
+    response_model=MappingDraftResponse,
+)
+def submit_mapping_draft(
+    project_id: UUID,
+    draft_id: UUID,
+    request: Request,
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> MappingDraftResponse:
+    scope, settings = context
+    with _connection(settings) as connection:
+        draft = workspace.submit_mapping_draft(
+            connection,
+            scope,
+            project_id,
+            draft_id,
+            correlation_id=_correlation_id(request),
+        )
+    return MappingDraftResponse.from_draft(draft)
+
+
+@router.post(
     "/projects/{project_id}/mapping-drafts/{draft_id}/approvals",
     response_model=ApprovalResponse,
     status_code=201,

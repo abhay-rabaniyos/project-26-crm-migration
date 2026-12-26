@@ -489,7 +489,7 @@ class ProjectSummaryRepository:
                  WHERE tenant_id = %s AND project_id = %s) AS mapping_draft_count,
                 (SELECT COUNT(*) FROM mapping_drafts
                  WHERE tenant_id = %s AND project_id = %s
-                   AND status = 'DRAFT') AS pending_draft_count,
+                   AND status IN ('DRAFT', 'IN_REVIEW')) AS pending_draft_count,
                 (SELECT COUNT(*) FROM mapping_drafts
                  WHERE tenant_id = %s AND project_id = %s
                    AND status = 'APPROVED') AS approved_draft_count,

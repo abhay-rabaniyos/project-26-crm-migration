@@ -119,10 +119,21 @@ async function main() {
     draft_status: draft.status,
     artifact_sha256: draft.artifact_sha256,
   };
+  await page.getByTestId('tab-reviews').click();
+  await page.getByTestId(`draft-${draft.id}`).waitFor({ state: 'visible', timeout: 15000 });
+  await page.getByTestId(`submit-draft-${draft.id}`).click();
+  await page.getByTestId('page-notice').filter({ hasText: 'submitted for review' }).waitFor({ timeout: 30000 });
+  await page.getByTestId(`draft-${draft.id}`).getByText('IN_REVIEW', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  const submittedDraft = await api('dev.analyst.alpha', `/api/v1/projects/${ALPHA_PROJECT}/mapping-drafts/${draft.id}`);
+  assert(submittedDraft.status === 'IN_REVIEW', 'Draft was not submitted for review through UI');
+  parity.submission = {
+    draft_status: submittedDraft.status,
+    artifact_sha256: submittedDraft.artifact_sha256,
+  };
   await shot('02_analyst_analysis_and_draft.png');
   steps.push({ step: 'analyst_analysis_and_draft', status: 'PASS', screenshot: '02_analyst_analysis_and_draft.png' });
 
-  console.log('STEP reviewer sees pending draft and approves with bound artifact');
+  console.log('STEP reviewer sees submitted draft and approves with bound artifact');
   await page.getByTestId('identity-select').selectOption('dev.reviewer.alpha');
   await waitForIdentity('Dev Reviewer Alpha');
   await waitForProjectLoaded();
