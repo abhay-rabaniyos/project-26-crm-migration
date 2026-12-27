@@ -461,7 +461,10 @@ def main() -> int:
                 base,
                 "POST",
                 f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{crm['mapping_set_id']}/versions",
-                payload={"dispositions": dispositions},
+                payload={
+                    "expected_parent_version_id": crm["id"],
+                    "dispositions": dispositions,
+                },
             )
             check(
                 "V04-04 edit creates version 2 with no inherited approval",
@@ -514,13 +517,87 @@ def main() -> int:
                 base,
                 "POST",
                 f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{crm['mapping_set_id']}/versions",
-                payload={"dispositions": dispositions[:-1]},
+                payload={
+                    "expected_parent_version_id": v2["id"],
+                    "dispositions": dispositions[:-1],
+                },
             )
             check(
                 "missing explicit disposition rejected",
                 status == 422
                 and missing["error"]["code"] == "MAPPING_DISPOSITION_MISSING",
                 missing.get("error"),
+            )
+            status, stale = call(
+                base,
+                "POST",
+                f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{crm['mapping_set_id']}/versions",
+                payload={
+                    "expected_parent_version_id": crm["id"],
+                    "dispositions": dispositions,
+                },
+            )
+            with psycopg.connect(temp_url) as db:
+                version_count = db.execute(
+                    "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s",
+                    (crm["mapping_set_id"],),
+                ).fetchone()[0]
+            check(
+                "stale parent edit rejected with 409 and creates no version",
+                status == 409
+                and stale["error"]["code"] == "MAPPING_VERSION_CONFLICT"
+                and version_count == 2,
+                {"status": status, "version_count": version_count},
+            )
+            blocked_candidate = next(
+                (
+                    candidate
+                    for item in crm["fields"]
+                    if item["disposition"] == "REVIEW_REQUIRED"
+                    for candidate in item["candidates"]
+                    if candidate["blocking_reasons"]
+                ),
+                None,
+            )
+            blocked_field = next(
+                item
+                for item in crm["fields"]
+                if item["disposition"] == "REVIEW_REQUIRED"
+                and any(c["blocking_reasons"] for c in item["candidates"])
+            )
+            blocked_payload = [
+                {
+                    "target_field": item["target_field"],
+                    "disposition": "UNMAPPED",
+                    "source_field": None,
+                }
+                for item in v2["fields"]
+            ]
+            for entry in blocked_payload:
+                if entry["target_field"] == blocked_field["target_field"]:
+                    entry["disposition"] = "AUTO_DIRECT"
+                    entry["source_field"] = blocked_field["source_field"]
+            status, blocked = call(
+                base,
+                "POST",
+                f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{crm['mapping_set_id']}/versions",
+                payload={
+                    "expected_parent_version_id": v2["id"],
+                    "dispositions": blocked_payload,
+                },
+            )
+            with psycopg.connect(temp_url) as db:
+                version_count = db.execute(
+                    "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s",
+                    (crm["mapping_set_id"],),
+                ).fetchone()[0]
+            check(
+                "blocked candidate AUTO_DIRECT rejected without new version",
+                status == 422
+                and blocked["error"]["code"] == "MAPPING_AUTO_CANDIDATE_INELIGIBLE"
+                and version_count == 2
+                and blocked_candidate is not None,
+                {"status": status, "error": blocked.get("error")},
             )
             with psycopg.connect(temp_url) as db:
                 immutable = False

@@ -2,8 +2,8 @@
   "phase": "P04",
   "browser": "Chrome via playwright-core",
   "viewport": "1440x1100",
-  "app_url": "http://127.0.0.1:54548",
-  "api_url": "http://127.0.0.1:54547",
+  "app_url": "http://127.0.0.1:60258",
+  "api_url": "http://127.0.0.1:60257",
   "steps": [
     {
       "step": "mapping_studio_empty",
@@ -38,7 +38,7 @@
   ],
   "api_ui_parity": {
     "version_1": {
-      "artifact_sha256": "39ee30e905b5406e4b44d9032064cb03582566417de775aeab34e68fa220438c",
+      "artifact_sha256": "e97ded4f54a82fc61e25109020b6cb3f5035af9beffca46b52e38b761c1a89ee",
       "rules_version": "p04-rules-v1",
       "score_version": "p04-score-v1",
       "required_covered": 5,
@@ -47,8 +47,8 @@
       "approval_inherited": false
     },
     "version_2": {
-      "artifact_sha256": "b8c61e1de110b09dfc5c0669dd4cfd1d1207f1830eb302b1e5334e05b2bf14e2",
-      "parent_version_id": "a0146355-6e70-4314-8935-89e50e6939dc",
+      "artifact_sha256": "2a1454778c3055a26040fe615c07144b45d22f28f4203cba9f2f27cf0c330194",
+      "parent_version_id": "da8e1238-7151-42c1-be99-4cff06689c4a",
       "version": 2,
       "required_covered": 7,
       "required_fields": 7,

@@ -182,28 +182,36 @@ Prepared 2026-12-26 under the owner P03 authorization posted with the P02 closur
 
 ## Repository linkage — P04 deterministic entity and field mapping
 
-Prepared 2026-12-27 under the owner P04 authorization posted in this thread.
+Prepared 2026-12-27 under the owner P04 authorization and updated for the
+bounded correction submission (RF-P04-01..05).
 
 | Linkage field | Value |
 | --- | --- |
 | Approved P04 starting revision | `19a937e2b994c489159e12dd30bcdacbdbf42081` |
-| Exact P04 tested implementation commit | `fd42abd297ca93fde95bdac9809feef69f447a1d` |
-| Source comparison | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/19a937e2b994c489159e12dd30bcdacbdbf42081...fd42abd297ca93fde95bdac9809feef69f447a1d |
+| Initial P04 tested implementation commit | `fd42abd297ca93fde95bdac9809feef69f447a1d` |
+| Initial P04 evidence revision | `9ec3f498a1bd2286f4ad6bf5c3addbc147b929b3` |
+| Corrected P04 tested implementation commit | `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
+| Corrected evidence revision | This evidence commit (record the SHA after commit; do not invent) |
+| Previous-to-corrected comparison | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/fd42abd297ca93fde95bdac9809feef69f447a1d...a103d5bd8459ad6a776eff0d29c1fb254416452f |
 | Public application repository | `https://github.com/abhay-rabaniyos/project-26-crm-migration` |
-| New migration | `backend/app/db/migrations/0007_p04_mapping.sql` |
+| Separate evidence repository | None supplied; evidence is in the same repository under `docs/phase-evidence/P04/` |
+| New migration (unchanged) | `backend/app/db/migrations/0007_p04_mapping.sql` |
 | Schema after 0007 | 21 tables, 202 constraints, 26 triggers |
-| Backend full suite | `docs/phase-evidence/P04/logs/pytest-p04-full.log` — 121 passed, 1 warning, exit 0 |
+| Backend full suite | `docs/phase-evidence/P04/logs/pytest-p04-full.log` — 126 passed, 1 warning, exit 0 |
 | P00 regression | `docs/phase-evidence/P04/logs/pytest-p00-regression.log` — 33 passed, exit 0 |
 | Frontend build | `docs/phase-evidence/P04/logs/frontend-build-p04.log` — passed, exit 0 |
-| Mapping engine, API, DB and restart validation | `docs/phase-evidence/P04/validation/P04_MAPPING_VALIDATION.json` — 18/18 checks passed |
+| Mapping engine, API, DB and restart validation | `docs/phase-evidence/P04/validation/P04_MAPPING_VALIDATION.json` — 21/21 checks passed |
 | Browser walkthrough | `docs/phase-evidence/P04/ui/P04_UI_WALKTHROUGH.json` — 6 steps PASS, 6 screenshots, 0 JS page errors |
-| Repomix | `docs/phase-evidence/P04/repomix/repomix-output.xml`; SHA-256 `2b87590b77ac577dda74480455a577a3986f456ac654b5df4538e75f2e7f8b9f`; 1,095,887 bytes; 117 included of tracked files at tested commit |
+| Repomix | `docs/phase-evidence/P04/repomix/repomix-output.xml`; SHA-256 `2ee69eb1e1457b011cbe94c087e3d5a048c3d497a77981a30c17d7a2bfe1d3e8`; 1,126,037 bytes; 117 included of 330 tracked at corrected tested commit |
 | Evidence manifest | `docs/phase-evidence/P04/P04_EVIDENCE_MANIFEST.csv`; `SHA256SUMS` |
+| Final correction submission | `docs/phase-evidence/P04/P04_FINAL_SUBMISSION.md` |
+| Independent-label authoring protocol | `docs/phase-evidence/P04/P04_INDEPENDENT_LABEL_PROTOCOL.md` (prepared, not executed) |
 | Completion report | `docs/phase-evidence/P04/P04_COMPLETION_REPORT.md` |
 | Decisions and provenance | `docs/phase-evidence/P04/P04_DECISION_DISPOSITIONS_AND_PROVENANCE.md` |
 | Validation results | `docs/phase-evidence/P04/validation/P04_VALIDATION_RESULTS.csv` |
-| Gap register | `docs/gap-analysis/GAP_REGISTER.csv` (P04 rows `GAP-P04-01`..`GAP-P04-07`; P03 review findings RF-P03-01..03 carried OPEN) |
+| Gap register | `docs/gap-analysis/GAP_REGISTER.csv` (P04 rows `GAP-P04-01`..`GAP-P04-12`; RF-P04-01..05 at `GAP-P04-08`..`GAP-P04-12` corrected and closed; P03 review findings RF-P03-01..03 carried OPEN) |
 | Customer validation queue | `docs/Customer_Validation_Queue/P04_Business_Questions.md` |
-| Golden labels | `PROVISIONAL_NOT_INDEPENDENT` — independent frozen labels remain OPEN (`GAP-P04-04`, `CQ-P04-01`) |
+| Golden labels | `PROVISIONAL_NOT_INDEPENDENT` — independent frozen labels remain OPEN (`GAP-P04-04`, `CQ-P04-01`); protocol prepared, not executed |
 | P04 discussion URL / instructions repository SHA | **NOT_PROVIDED_PENDING** — local v1.0.1 checksums in `docs/phase-evidence/P04/source/instructions_sha256.txt` |
-| Owner / reviewer | **PENDING** independent owner review; P04 acceptance not claimed; no P05 work started |
+| Push status | Local commits only; publication status recorded in handoff message |
+| Owner / reviewer | **PENDING** bounded correction review; P04 acceptance not claimed; independent evaluation nonblocking and pending; no P05 work started |

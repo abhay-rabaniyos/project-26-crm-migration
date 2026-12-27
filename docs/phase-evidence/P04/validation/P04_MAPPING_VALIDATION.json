@@ -1,7 +1,7 @@
 {
   "phase": "P04",
-  "run_id": "ed5cd832f4",
-  "app_database": "p26_p04_app_ed5cd832f4",
+  "run_id": "ff43b33480",
+  "app_database": "p26_p04_app_ff43b33480",
   "golden_status": "PROVISIONAL_NOT_INDEPENDENT",
   "checks": [
     {
@@ -27,8 +27,8 @@
       "name": "crm mapping version 1 generated with bindings",
       "passed": true,
       "detail": {
-        "version_id": "de4214ad-917a-4af5-8572-ddccb1afd854",
-        "artifact_sha256": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4",
+        "version_id": "b22f1872-5f1e-4922-a1af-bec2da054eaf",
+        "artifact_sha256": "825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703",
         "rules_version": "p04-rules-v1"
       }
     },
@@ -67,8 +67,8 @@
       "name": "academic mapping version 1 generated with bindings",
       "passed": true,
       "detail": {
-        "version_id": "863db9cd-3526-472b-befa-458e34ebf445",
-        "artifact_sha256": "bb02af9fc98a66283dd5f6670041d718f13da6bdd58e37e17b1c225d974866fd",
+        "version_id": "0c1baef9-a4d4-40d2-8ddf-885c919ad9c8",
+        "artifact_sha256": "706acbac292d146fe5fe38a39d32678875a128a293befdc74ddd4c76a15ac383",
         "rules_version": "p04-rules-v1"
       }
     },
@@ -107,15 +107,15 @@
       "name": "V04-02 rerun identical inputs yields identical artifact hash and fields",
       "passed": true,
       "detail": {
-        "artifact_sha256": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4"
+        "artifact_sha256": "825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703"
       }
     },
     {
       "name": "V04-04 edit creates version 2 with no inherited approval",
       "passed": true,
       "detail": {
-        "v1_hash": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4",
-        "v2_hash": "1070b0fe661ca2d5d14d3409418e8b74a36ef2fefc97b2f823dc1d98e749340b",
+        "v1_hash": "825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703",
+        "v2_hash": "259cc3a5692d7c6ebeacc1bdb4f67bae9630b2b1f40970a9274d52cb7690c8e2",
         "v2_required": 7
       }
     },
@@ -124,7 +124,7 @@
       "passed": true,
       "detail": {
         "version": 1,
-        "sha": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4"
+        "sha": "825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703"
       }
     },
     {
@@ -143,7 +143,27 @@
       "detail": {
         "code": "MAPPING_DISPOSITION_MISSING",
         "message": "Every destination field must have exactly one explicit disposition.",
-        "correlation_id": "e6cb6de6-cb29-4e05-8ef4-ed8db10f170e"
+        "correlation_id": "7af951f9-dcd2-4d13-aa12-5f568aaea586"
+      }
+    },
+    {
+      "name": "stale parent edit rejected with 409 and creates no version",
+      "passed": true,
+      "detail": {
+        "status": 409,
+        "version_count": 2
+      }
+    },
+    {
+      "name": "blocked candidate AUTO_DIRECT rejected without new version",
+      "passed": true,
+      "detail": {
+        "status": 422,
+        "error": {
+          "code": "MAPPING_AUTO_CANDIDATE_INELIGIBLE",
+          "message": "AUTO_DIRECT is rejected for a blocked, ambiguous or incompatible candidate; use REVIEW_REQUIRED.",
+          "correlation_id": "77b45922-b696-493e-a6e7-941534847272"
+        }
       }
     },
     {
@@ -162,7 +182,7 @@
       "name": "project audit exposes mapping events without raw values",
       "passed": true,
       "detail": {
-        "events": 14
+        "events": 15
       }
     },
     {
@@ -170,7 +190,7 @@
       "passed": true,
       "detail": {
         "version": 2,
-        "sha": "1070b0fe661ca2d5d14d3409418e8b74a36ef2fefc97b2f823dc1d98e749340b"
+        "sha": "259cc3a5692d7c6ebeacc1bdb4f67bae9630b2b1f40970a9274d52cb7690c8e2"
       }
     }
   ],

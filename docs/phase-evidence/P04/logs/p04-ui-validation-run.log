@@ -1,8 +1,8 @@
-UI VALIDATION database=p26_p04_ui_bf0fe95a76 backend_port=54547 frontend_port=54548
+UI VALIDATION database=p26_p04_ui_93d872427d backend_port=60257 frontend_port=60258
 MIGRATION APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818 | APPLIED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf | APPLIED 0003_authorization_integrity_guards 8e624be59f7db7a07e9ce25e0542734055baa865ad8a9241da8c4dc8e275f452 | APPLIED 0004_mapping_submission_review_workflow 23bcc7a8df99a3f075c1bebcaac5b429e2dc2c23afc53f19596fe96580fa3007 | APPLIED 0005_connector_snapshots 64006ecc00d5a781c15e1253e42684d70b74cebec27674aa6715fcd7f3d2a739 | APPLIED 0006_p03_discovery_profiling de25310aee803d9a1d1df6fcc92296349ac783743b3ebca0c8462340a41565f4 | APPLIED 0007_p04_mapping 2d1d80601a7ba5e57982ca310172c82e97575f3b906664aaf9f6e2689331e1b5 | migrations complete: 7 file(s)
 SEEDED combined CRM source and destination normalized schema snapshots
-BACKEND ready pid=35732 url=http://127.0.0.1:54547
-FRONTEND ready pid=39664 url=http://127.0.0.1:54548
+BACKEND ready pid=44164 url=http://127.0.0.1:60257
+FRONTEND ready pid=26868 url=http://127.0.0.1:60258
 STEP analyst opens Mapping Studio before draft creation
 SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P04\ui\01_mapping_studio_empty.png
 STEP analyst generates deterministic candidates and views coverage dashboard
@@ -17,4 +17,4 @@ STEP reviewer sees read-only Mapping Studio with version readback and keyboard e
 SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P04\ui\06_reviewer_readonly_mapping.png
 RESULT UI walkthrough passed; wrote D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P04\ui\P04_UI_WALKTHROUGH.json
 UI RESULT passed=True steps=6 screenshots=6
-UI VALIDATION dropped database p26_p04_ui_bf0fe95a76
+UI VALIDATION dropped database p26_p04_ui_93d872427d

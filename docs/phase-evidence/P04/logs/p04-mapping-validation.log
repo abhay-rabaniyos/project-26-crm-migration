@@ -1,19 +1,21 @@
 PASS clean migration applied 0001-0007: 7 migrations applied on clean PostgreSQL database
 PASS repeat migration skipped all files: SKIPPED 0001-0007; exit 0
 PASS schema after 0007 recorded (21 tables, mapping tables and triggers present): {'tables': 21, 'constraints': 202, 'triggers': 26}
-PASS crm mapping version 1 generated with bindings: {'version_id': 'de4214ad-917a-4af5-8572-ddccb1afd854', 'artifact_sha256': 'bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4', 'rules_version': 'p04-rules-v1'}
+PASS crm mapping version 1 generated with bindings: {'version_id': 'b22f1872-5f1e-4922-a1af-bec2da054eaf', 'artifact_sha256': '825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703', 'rules_version': 'p04-rules-v1'}
 PASS crm V04-01 candidate rules and explicit dispositions: {'field_count': 7, 'auto': 5, 'review': 2, 'review_reasons': ['TYPE_INCOMPATIBLE']}
 PASS crm V04-03 precision/recall/coverage with zero wrong auto-accept: {'required_fields': 7, 'gold_pairs': 7, 'auto_accepted': 5, 'correct_auto_accepted': 5, 'wrong_auto_accepted': 0, 'precision': 1.0, 'recall': 1.0, 'auto_coverage': 0.7142857142857143, 'review_required': 2, 'proposed_pairs': 7, 'correct_proposed': 7, 'wrong_auto_examples': [], 'threshold_disposition': 'Zero wrong auto-accept on this provisional fixture. Coverage has no owner-approved target; provisional labels are NOT independent or frozen.'}
-PASS academic mapping version 1 generated with bindings: {'version_id': '863db9cd-3526-472b-befa-458e34ebf445', 'artifact_sha256': 'bb02af9fc98a66283dd5f6670041d718f13da6bdd58e37e17b1c225d974866fd', 'rules_version': 'p04-rules-v1'}
+PASS academic mapping version 1 generated with bindings: {'version_id': '0c1baef9-a4d4-40d2-8ddf-885c919ad9c8', 'artifact_sha256': '706acbac292d146fe5fe38a39d32678875a128a293befdc74ddd4c76a15ac383', 'rules_version': 'p04-rules-v1'}
 PASS academic V04-01 candidate rules and explicit dispositions: {'field_count': 6, 'auto': 5, 'review': 1, 'review_reasons': ['TYPE_INCOMPATIBLE']}
 PASS academic V04-03 precision/recall/coverage with zero wrong auto-accept: {'required_fields': 6, 'gold_pairs': 6, 'auto_accepted': 5, 'correct_auto_accepted': 5, 'wrong_auto_accepted': 0, 'precision': 1.0, 'recall': 1.0, 'auto_coverage': 0.8333333333333334, 'review_required': 1, 'proposed_pairs': 6, 'correct_proposed': 6, 'wrong_auto_examples': [], 'threshold_disposition': 'Zero wrong auto-accept on this provisional fixture. Coverage has no owner-approved target; provisional labels are NOT independent or frozen.'}
-PASS V04-02 rerun identical inputs yields identical artifact hash and fields: {'artifact_sha256': 'bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4'}
-PASS V04-04 edit creates version 2 with no inherited approval: {'v1_hash': 'bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4', 'v2_hash': '1070b0fe661ca2d5d14d3409418e8b74a36ef2fefc97b2f823dc1d98e749340b', 'v2_required': 7}
-PASS V04-04 prior version readback unchanged: {'version': 1, 'sha': 'bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4'}
+PASS V04-02 rerun identical inputs yields identical artifact hash and fields: {'artifact_sha256': '825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703'}
+PASS V04-04 edit creates version 2 with no inherited approval: {'v1_hash': '825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703', 'v2_hash': '259cc3a5692d7c6ebeacc1bdb4f67bae9630b2b1f40970a9274d52cb7690c8e2', 'v2_required': 7}
+PASS V04-04 prior version readback unchanged: {'version': 1, 'sha': '825e2c04088ff1bd34f36528091d898b27de85f9c61fd743137ab236a44b7703'}
 PASS reviewer cannot create mapping draft: 403
 PASS cross-tenant mapping version read denied: 404
-PASS missing explicit disposition rejected: {'code': 'MAPPING_DISPOSITION_MISSING', 'message': 'Every destination field must have exactly one explicit disposition.', 'correlation_id': 'e6cb6de6-cb29-4e05-8ef4-ed8db10f170e'}
+PASS missing explicit disposition rejected: {'code': 'MAPPING_DISPOSITION_MISSING', 'message': 'Every destination field must have exactly one explicit disposition.', 'correlation_id': '7af951f9-dcd2-4d13-aa12-5f568aaea586'}
+PASS stale parent edit rejected with 409 and creates no version: {'status': 409, 'version_count': 2}
+PASS blocked candidate AUTO_DIRECT rejected without new version: {'status': 422, 'error': {'code': 'MAPPING_AUTO_CANDIDATE_INELIGIBLE', 'message': 'AUTO_DIRECT is rejected for a blocked, ambiguous or incompatible candidate; use REVIEW_REQUIRED.', 'correlation_id': '77b45922-b696-493e-a6e7-941534847272'}}
 PASS direct database update of mapping version rejected: mapping_versions immutable trigger raised
 PASS mapping audit metadata has no raw source values: {'audit_mapping_events_present': True}
-PASS project audit exposes mapping events without raw values: {'events': 14}
-PASS restart retains mapping versions and hashes: {'version': 2, 'sha': '1070b0fe661ca2d5d14d3409418e8b74a36ef2fefc97b2f823dc1d98e749340b'}
+PASS project audit exposes mapping events without raw values: {'events': 15}
+PASS restart retains mapping versions and hashes: {'version': 2, 'sha': '259cc3a5692d7c6ebeacc1bdb4f67bae9630b2b1f40970a9274d52cb7690c8e2'}

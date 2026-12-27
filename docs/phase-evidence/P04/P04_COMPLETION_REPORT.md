@@ -1,8 +1,11 @@
 # P04 Completion Report — Deterministic Entity and Field Mapping
 
-Phase: P04 — Deterministic entity and field mapping. Status: **submitted for owner
-review; no owner acceptance of P04 is claimed.** Prepared 2026-12-27 under the
-owner P04 authorization posted in this thread.
+Phase: P04 — Deterministic entity and field mapping. Status: **bounded
+corrections applied; corrected baseline submitted for review; no owner acceptance
+of P04 is claimed.** Prepared 2026-12-27 under the owner P04 authorization and
+the independent P04 review disposition (CORRECTIONS REQUIRED — BOUNDED SCOPE).
+Correction summary and corrected revision references: `P04_FINAL_SUBMISSION.md`
+and section 9 below.
 
 ## 1. Authorization and provenance
 
@@ -10,7 +13,8 @@ owner P04 authorization posted in this thread.
 | --- | --- |
 | Governing documentation baseline | Project 26 EDMTIP v1.0.1 — Sets 01–04 supplied locally; P04 feeder and validation workbook checksummed in `source/instructions_sha256.txt` |
 | Approved P04 starting revision | `19a937e2b994c489159e12dd30bcdacbdbf42081` |
-| Exact P04 tested implementation commit | `fd42abd297ca93fde95bdac9809feef69f447a1d` |
+| Initial P04 tested implementation commit | `fd42abd297ca93fde95bdac9809feef69f447a1d` |
+| Corrected P04 tested implementation commit | `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
 | Previous P03 tested implementation | `89c4aecbb0934858039fb1c82a218e681d59d458` |
 | Application repository | https://github.com/abhay-rabaniyos/project-26-crm-migration |
 | P04 discussion URL / instructions repository SHA | **NOT_PROVIDED_PENDING** — not supplied; no value invented |
@@ -52,12 +56,14 @@ legacy P01 mapping drafts remain unchanged.
 
 ## 3. Validation results
 
-Commands were run from the repository root unless stated; tested commit
-`fd42abd297ca93fde95bdac9809feef69f447a1d`.
+Commands were run from the repository root unless stated. Original evidence
+rows below were recorded at `fd42abd297ca93fde95bdac9809feef69f447a1d`; the
+corrected run at `a103d5bd8459ad6a776eff0d29c1fb254416452f` is shown in section 9
+and supersedes the counts below.
 
 | Check | Command | Timestamp (UTC) | Exit | Observed result | Log |
 | --- | --- | --- | --- | --- | --- |
-| Full backend regression (P00–P04) | `set -a; source .env; set +a; cd backend && P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q` | 2026-12-27T07:28:14Z | 0 | **121 passed, 1 warning in 72.71s** (inherited Starlette/AnyIO deprecation warning) | `logs/pytest-p04-full.log` |
+| Full backend regression (P00–P04) | `set -a; source .env; set +a; cd backend && P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q` | 2026-12-27T07:28:14Z (original); corrected run in section 9 | 0 | Original: 121 passed, 1 warning in 72.71s. Corrected: **126 passed, 1 warning in 76.17s** | `logs/pytest-p04-full.log` |
 | P00 regression only | `cd backend && ../.venv/Scripts/python.exe -m pytest -q tests/test_migration_workflow.py tests/test_llm_service.py` | 2026-12-27T07:28:14Z | 0 | **33 passed, 1 warning in 1.72s** | `logs/pytest-p00-regression.log` |
 | Frontend production build | `cd frontend && npm run build` | 2026-12-27T07:28:14Z | 0 | `tsc && vite build` passed | `logs/frontend-build-p04.log` |
 | Mapping engine, API, DB and restart validation | `set -a; source .env; set +a; .venv/Scripts/python.exe docs/phase-evidence/P04/scripts/p04_mapping_validation.py` | 2026-12-27 | 0 | **18/18 checks passed** on real PostgreSQL 16.16; clean 0001–0007, repeat SKIPPED; 21 tables / 202 constraints / 26 triggers; API process stopped and restarted with state retained | `logs/p04-mapping-validation.log`; `validation/P04_MAPPING_VALIDATION.json` |
@@ -66,10 +72,10 @@ Commands were run from the repository root unless stated; tested commit
 
 Test coverage by validation ID (all developer-reproduced, not reviewer-reproduced):
 
-- **V04-01 PASS** — typed exact, alias, entity and compatibility rules; collision, misleading alias and incompatible type become `REVIEW_REQUIRED`; explicit dispositions required and validated; negative cases covered by `test_v04_01_*` and validation script.
-- **V04-02 PASS** — identical inputs give identical artifact hash and field evidence; deterministic engine versioned; no provider call. `test_v04_02_determinism`.
-- **V04-03 PASS WITH LIMITATION** — independent metric computation over **provisional** labels gives zero wrong auto-accepts and coverage 5/7 (CRM) and 5/6 (academic); independent frozen golden labels and coverage threshold are OPEN. `test_v04_03_metric_evaluation_with_provisional_labels`.
-- **V04-04 PASS** — immutable versioned drafts, binding, no inherited approval, prior version unchanged, scope/least privilege, direct-DB immutability, audit without raw values, restart persistence, no adapter/LLM side effects. `test_v04_04_immutable_versions_binding_scope_audit_and_no_side_effects`.
+- **V04-01 PASS** — typed exact, alias, entity and compatibility rules; collision, misleading alias and incompatible type become `REVIEW_REQUIRED`; explicit dispositions required and validated; negative cases covered by `test_v04_01_exact_alias_review_and_explicit_dispositions`, `test_v04_01_negative_dispositions_roles_tenant_and_archived`, `test_v04_01_collision_misleading_alias_incompatible_type_unit` and validation script; RF-P04-01 and RF-P04-04 corrections covered by `test_rf_p04_01_*` and `test_rf_p04_04_*`.
+- **V04-02 PASS** — identical inputs give identical artifact hash and field evidence; deterministic engine versioned; no provider call. `test_v04_02_scoring_versioned_deterministic_and_not_probability`; RF-P04-02 coverage correction covered by `test_rf_p04_02_coverage_consistency_unit`.
+- **V04-03 PASS WITH LIMITATION** — independent metric computation over **provisional** labels gives zero wrong auto-accepts and coverage 5/7 (CRM) and 5/6 (academic); independent frozen golden labels and coverage threshold are OPEN. `test_v04_03_provisional_golden_metrics_zero_wrong_auto`. Independent-label authoring protocol prepared (`P04_INDEPENDENT_LABEL_PROTOCOL.md`), not executed.
+- **V04-04 PASS** — immutable versioned drafts, binding, no inherited approval, prior version unchanged, scope/least privilege, direct-DB immutability, audit without raw values, restart persistence, no adapter/LLM side effects. `test_v04_04_immutability_audit_and_no_destination_or_ai_use`; RF-P04-03 correction covered by `test_rf_p04_03_stale_conflict_invalid_ids_and_concurrent_edit`.
 - **V04-03 independent labels** — NOT_RUN (blocked; `GAP-P04-04`, `CQ-P04-01`).
 
 Detailed result rows: `validation/P04_VALIDATION_RESULTS.csv`.
@@ -101,12 +107,12 @@ navigation aid; backend enforces permissions, validation and immutability.
 
 | Item | Value |
 | --- | --- |
-| Generation source | Clean `git archive` of exact tested commit `fd42abd297ca93fde95bdac9809feef69f447a1d` |
+| Generation source | Clean `git archive` of corrected tested commit `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
 | Repomix version | `repomix@1.19.0`, XML style |
 | Included files | 117 |
-| Tracked files at tested commit | 295 |
-| Size | 1,095,887 bytes |
-| SHA-256 | `2b87590b77ac577dda74480455a577a3986f456ac654b5df4538e75f2e7f8b9f` |
+| Tracked files at tested commit | 330 |
+| Size | 1,126,037 bytes |
+| SHA-256 | `2ee69eb1e1457b011cbe94c087e3d5a048c3d497a77981a30c17d7a2bfe1d3e8` |
 | Coverage manifest | `repomix/P04_REPOMIX_MANIFEST.csv` (per tracked path: blob SHA, bytes, SHA-256, included flag, rationale) |
 | Summary | `repomix/P04_REPOMIX_SUMMARY.json` |
 | Security-excluded files | `.env.example` (placeholder template, separately reviewable), `backend/fixtures/p02/synthetic_accounts_p02.xlsx` (binary fixture), `frontend/package-lock.json` (default lockfile exclusion), `project_guide/CRM_Migration_Mapping_Intelligence_Guide.pdf` (binary PDF) |
@@ -145,3 +151,26 @@ recorded in the gap register; **NOT_RUN** = not executed and not claimed.
 
 No customer or production deployment is authorized or claimed. P04 remains
 submitted for independent owner review. No P05 work was started.
+
+## 9. Bounded correction results (RF-P04-01..05)
+
+Corrected tested commit `a103d5bd8459ad6a776eff0d29c1fb254416452f`; evidence
+revision follows as an evidence-only commit. See `P04_FINAL_SUBMISSION.md` for
+the requirement-wise correction table.
+
+| Check | Command | Result | Log / evidence |
+| --- | --- | --- | --- |
+| Focused P04 tests | `cd backend && P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q tests/test_p04_mapping.py` | **11 passed, 1 warning, exit 0** | `backend/tests/test_p04_mapping.py`; all 11 also pass in the full log |
+| Full backend regression | `cd backend && P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q` | **126 passed, 1 warning in 76.17s, exit 0** | `logs/pytest-p04-full.log` |
+| P00 regression | `cd backend && ../.venv/Scripts/python.exe -m pytest -q tests/test_migration_workflow.py tests/test_llm_service.py` | **33 passed, 1 warning in 1.71s, exit 0** | `logs/pytest-p00-regression.log` |
+| Frontend build | `cd frontend && npm run build` | passed, exit 0 | `logs/frontend-build-p04.log` |
+| Mapping engine/API/DB/restart validation | `.venv/Scripts/python.exe docs/phase-evidence/P04/scripts/p04_mapping_validation.py` | **21/21 checks passed**; clean 0001–0007 APPLIED, repeat 7 SKIPPED; 21 tables / 202 constraints / 26 triggers; restart retains v2 | `validation/P04_MAPPING_VALIDATION.json`; `logs/p04-mapping-validation.log` |
+| Browser walkthrough | `PLAYWRIGHT_CORE=... .venv/Scripts/python.exe docs/phase-evidence/P04/scripts/p04_ui_validation.py` | **6 steps PASS, 6 screenshots, 0 JS page errors** | `ui/P04_UI_WALKTHROUGH.json`; `logs/p04-ui-validation-run.log` |
+| Repomix | `repomix@1.19.0` on clean archive of `a103d5b` | 117 included of 330 tracked; 1,126,037 bytes; SHA-256 `2ee69eb1e1457b011cbe94c087e3d5a048c3d497a77981a30c17d7a2bfe1d3e8` | `repomix/`; `logs/repomix.log` |
+| Evidence manifest / checksums | `generate_evidence_manifest.py` | regenerated | `P04_EVIDENCE_MANIFEST.csv`; `SHA256SUMS` |
+
+Correction evidence classes: all results above are **REPRODUCED** by the
+developer. Reviewer reproduction, independent Repomix reconciliation and
+independent visual review remain **NOT_RUN**. Independent golden labels remain
+**NOT_RUN / BLOCKED**. Coverage is marked draft only; approval status is
+`NOT_APPLICABLE_P04`; migration readiness is `NOT_EVALUATED`.
