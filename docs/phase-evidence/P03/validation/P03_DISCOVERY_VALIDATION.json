@@ -1,0 +1,163 @@
+{
+  "phase": "P03",
+  "run_id": "e3e95805c0",
+  "app_database": "p26_p03_app_e3e95805c0",
+  "checks": [
+    {
+      "name": "clean migration applied 0001-0006",
+      "passed": true,
+      "detail": "6 migrations applied on clean PostgreSQL database"
+    },
+    {
+      "name": "repeat migration skipped all files",
+      "passed": true,
+      "detail": "SKIPPED 0001-0006; exit 0"
+    },
+    {
+      "name": "schema after 0006 recorded (19 tables)",
+      "passed": true,
+      "detail": {
+        "tables": 19,
+        "constraints": 171,
+        "triggers": 23
+      }
+    },
+    {
+      "name": "connection registered as ANALYST",
+      "passed": true,
+      "detail": 201
+    },
+    {
+      "name": "acquisition job created",
+      "passed": true,
+      "detail": 202
+    },
+    {
+      "name": "snapshot v1 completed with 6 rows",
+      "passed": true,
+      "detail": "COMPLETED"
+    },
+    {
+      "name": "manifest keeps bounded preview of 2 and row_count 6",
+      "passed": true,
+      "detail": {
+        "preview_rows": 2,
+        "row_count": 6
+      }
+    },
+    {
+      "name": "complete snapshot rows accessible beyond preview with default masking",
+      "passed": true,
+      "detail": {
+        "total_rows": 6,
+        "masked_columns": {
+          "name": "COLUMN_NAME:NAME"
+        }
+      }
+    },
+    {
+      "name": "snapshot schema normalized and linked to snapshot",
+      "passed": true,
+      "detail": {
+        "schema_id": "576df193-3c81-423f-bf2b-2b3da9356076",
+        "schema_hash": "e9a45f2f1725dc08229544d5e00fab6fd0d36a0b77afcf13220c6cbfc6ca5e26"
+      }
+    },
+    {
+      "name": "exact profile covers complete dataset",
+      "passed": true,
+      "detail": {
+        "mode": "EXACT",
+        "evaluated_rows": 6,
+        "result_hash": "9fd6559acc43712e3209661c75ce765701e5069e855bd00816fc1f050709349d"
+      }
+    },
+    {
+      "name": "profile replay returns identical deterministic result",
+      "passed": true,
+      "detail": "9fd6559acc43712e3209661c75ce765701e5069e855bd00816fc1f050709349d"
+    },
+    {
+      "name": "sampled profile labelled and not exhaustive",
+      "passed": true,
+      "detail": {
+        "mode": "SAMPLED",
+        "warning": "Sample estimates are not exhaustive validation; use a complete profile for exact counts."
+      }
+    },
+    {
+      "name": "source change creates new version while earlier snapshot stays unchanged",
+      "passed": true,
+      "detail": {
+        "v1_content_hash": "f48e963c9c1ff770cf7691d3b817596ee2dfa78d04085bcb57ed40316f84fa8d",
+        "v2_content_hash": "27d23e688a68e457fa305c8908240b7b76223947c1ee3a69f99a342c64e35093"
+      }
+    },
+    {
+      "name": "material drift changes schema hash and marks dependent artifacts stale",
+      "passed": true,
+      "detail": {
+        "drift_categories": [
+          "COLUMN_ADDED",
+          "COLUMN_REMOVED"
+        ],
+        "stale_markers": 3
+      }
+    },
+    {
+      "name": "reviewer unmask denied with recorded permission error",
+      "passed": true,
+      "detail": {
+        "code": "MASKED_VALUE_ACCESS_DENIED",
+        "message": "Only an ANALYST on an active project can view unmasked values.",
+        "correlation_id": "1fa7c1a4-f401-4c71-995f-2c43e1053346"
+      }
+    },
+    {
+      "name": "analyst explicit unmask allowed on active project",
+      "passed": true,
+      "detail": {
+        "masking_applied": false
+      }
+    },
+    {
+      "name": "audit records masking decisions without raw sensitive values",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "events": 14,
+        "denied_present": true,
+        "unmasked_present": true,
+        "raw_name_present": false,
+        "raw_email_present": false,
+        "error": null
+      }
+    },
+    {
+      "name": "tenant isolation denies cross-tenant snapshot access",
+      "passed": true,
+      "detail": 404
+    },
+    {
+      "name": "restart retains complete snapshot dataset, preview beyond limit and profile evidence",
+      "passed": true,
+      "detail": {
+        "retained_rows": 6,
+        "staging_rows": 0,
+        "preview_after_restart": [
+          "A03",
+          "A04",
+          "A05",
+          "A06"
+        ],
+        "profiles": 2
+      }
+    }
+  ],
+  "passed": true,
+  "schema_counts": {
+    "tables": 19,
+    "constraints": 171,
+    "triggers": 23
+  }
+}

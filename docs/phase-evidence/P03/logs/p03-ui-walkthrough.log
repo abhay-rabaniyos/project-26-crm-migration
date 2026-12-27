@@ -1,0 +1,17 @@
+UI VALIDATION database=p26_p03_ui_3eef0f76c0 backend_port=64930 frontend_port=64931
+MIGRATION APPLIED 0001_tenant_membership_project_foundation 5728b4af7d109c11a45a23f2290967fcd6dbb8e9da217eaaecdc02dbc5e96818 | APPLIED 0002_project_workflow_approval_audit dd6b6acb97bbc05eeee04bbcfd88dad5419b7a4c281f5238c940a25f0a8c7bdf | APPLIED 0003_authorization_integrity_guards 8e624be59f7db7a07e9ce25e0542734055baa865ad8a9241da8c4dc8e275f452 | APPLIED 0004_mapping_submission_review_workflow 23bcc7a8df99a3f075c1bebcaac5b429e2dc2c23afc53f19596fe96580fa3007 | APPLIED 0005_connector_snapshots 64006ecc00d5a781c15e1253e42684d70b74cebec27674aa6715fcd7f3d2a739 | APPLIED 0006_p03_discovery_profiling de25310aee803d9a1d1df6fcc92296349ac783743b3ebca0c8462340a41565f4 | migrations complete: 6 file(s)
+BACKEND ready pid=37680 url=http://127.0.0.1:64930
+FRONTEND ready pid=11432 url=http://127.0.0.1:64931
+STEP analyst opens Discovery workspace
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P03\ui\01_discovery_empty_workspace.png
+STEP analyst normalizes contacts schema, profiles exact data and views masked preview
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P03\ui\02_analyst_schema_profile_masked_preview.png
+STEP analyst sees material schema drift and stale markers after source schema change
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P03\ui\03_analyst_schema_drift_stale_markers.png
+STEP analyst sees validation error for comparing a schema with itself
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P03\ui\04_analyst_diff_error_state.png
+STEP reviewer sees read-only Discovery with masked defaults and keyboard activation
+SHOT D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P03\ui\05_reviewer_readonly_masked_discovery.png
+RESULT UI walkthrough passed; wrote D:\BIA agentic and gen ai\infocreon Internship\CRM Data Migration Mapping Intelligence\docs\phase-evidence\P03\ui\P03_UI_WALKTHROUGH.json
+UI RESULT passed=True steps=5 screenshots=5
+UI VALIDATION dropped database p26_p03_ui_3eef0f76c0

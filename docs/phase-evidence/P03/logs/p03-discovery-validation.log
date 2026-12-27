@@ -1,0 +1,19 @@
+PASS clean migration applied 0001-0006: 6 migrations applied on clean PostgreSQL database
+PASS repeat migration skipped all files: SKIPPED 0001-0006; exit 0
+PASS schema after 0006 recorded (19 tables): {'tables': 19, 'constraints': 171, 'triggers': 23}
+PASS connection registered as ANALYST: 201
+PASS acquisition job created: 202
+PASS snapshot v1 completed with 6 rows: COMPLETED
+PASS manifest keeps bounded preview of 2 and row_count 6: {'preview_rows': 2, 'row_count': 6}
+PASS complete snapshot rows accessible beyond preview with default masking: {'total_rows': 6, 'masked_columns': {'name': 'COLUMN_NAME:NAME'}}
+PASS snapshot schema normalized and linked to snapshot: {'schema_id': '576df193-3c81-423f-bf2b-2b3da9356076', 'schema_hash': 'e9a45f2f1725dc08229544d5e00fab6fd0d36a0b77afcf13220c6cbfc6ca5e26'}
+PASS exact profile covers complete dataset: {'mode': 'EXACT', 'evaluated_rows': 6, 'result_hash': '9fd6559acc43712e3209661c75ce765701e5069e855bd00816fc1f050709349d'}
+PASS profile replay returns identical deterministic result: 9fd6559acc43712e3209661c75ce765701e5069e855bd00816fc1f050709349d
+PASS sampled profile labelled and not exhaustive: {'mode': 'SAMPLED', 'warning': 'Sample estimates are not exhaustive validation; use a complete profile for exact counts.'}
+PASS source change creates new version while earlier snapshot stays unchanged: {'v1_content_hash': 'f48e963c9c1ff770cf7691d3b817596ee2dfa78d04085bcb57ed40316f84fa8d', 'v2_content_hash': '27d23e688a68e457fa305c8908240b7b76223947c1ee3a69f99a342c64e35093'}
+PASS material drift changes schema hash and marks dependent artifacts stale: {'drift_categories': ['COLUMN_ADDED', 'COLUMN_REMOVED'], 'stale_markers': 3}
+PASS reviewer unmask denied with recorded permission error: {'code': 'MASKED_VALUE_ACCESS_DENIED', 'message': 'Only an ANALYST on an active project can view unmasked values.', 'correlation_id': '1fa7c1a4-f401-4c71-995f-2c43e1053346'}
+PASS analyst explicit unmask allowed on active project: {'masking_applied': False}
+PASS audit records masking decisions without raw sensitive values: {'status': 200, 'events': 14, 'denied_present': True, 'unmasked_present': True, 'raw_name_present': False, 'raw_email_present': False, 'error': None}
+PASS tenant isolation denies cross-tenant snapshot access: 404
+PASS restart retains complete snapshot dataset, preview beyond limit and profile evidence: {'retained_rows': 6, 'staging_rows': 0, 'preview_after_restart': ['A03', 'A04', 'A05', 'A06'], 'profiles': 2}

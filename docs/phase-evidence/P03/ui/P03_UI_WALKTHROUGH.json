@@ -1,0 +1,74 @@
+{
+  "phase": "P03",
+  "browser": "Chrome via playwright-core",
+  "viewport": "1440x1100",
+  "app_url": "http://127.0.0.1:64931",
+  "api_url": "http://127.0.0.1:64930",
+  "steps": [
+    {
+      "step": "discovery_empty_workspace",
+      "status": "PASS",
+      "screenshot": "01_discovery_empty_workspace.png"
+    },
+    {
+      "step": "analyst_schema_profile_masked_preview",
+      "status": "PASS",
+      "screenshot": "02_analyst_schema_profile_masked_preview.png"
+    },
+    {
+      "step": "analyst_schema_drift_stale_markers",
+      "status": "PASS",
+      "screenshot": "03_analyst_schema_drift_stale_markers.png"
+    },
+    {
+      "step": "analyst_diff_error_state",
+      "status": "PASS",
+      "screenshot": "04_analyst_diff_error_state.png"
+    },
+    {
+      "step": "reviewer_readonly_masked_discovery",
+      "status": "PASS",
+      "screenshot": "05_reviewer_readonly_masked_discovery.png"
+    }
+  ],
+  "api_ui_parity": {
+    "contacts_schema": {
+      "schema_hash": "2b81bedc5f69f691b62649a5423393cba443bca1be03f63c27c828a3aa99941e",
+      "constraint_status": "UNKNOWN",
+      "snapshot_linked": true
+    },
+    "contacts_profile": {
+      "profile_mode": "EXACT",
+      "result_hash": "cca9e81974c83febf79ec9c963574b44475acb6738c6c2b3d78b179393b380ba",
+      "inferred_keys_not_enforced": true
+    },
+    "contacts_masked_preview": {
+      "masking_applied": true,
+      "masked_columns": [
+        "email"
+      ],
+      "raw_email_visible": false
+    },
+    "schema_drift": {
+      "base_hash": "305d3956eb98d16bb991bbf4b8714f902435320f05632ce25128b18a91fa4342",
+      "target_hash": "f919d26872b570453c4776d51aaddd78f02247b49bf9a4e4eade2f7eaef03244",
+      "hashes_differ": true,
+      "material_drift_visible": true,
+      "stale_markers_visible": true
+    },
+    "reviewer_read_only": {
+      "normalize_hidden": true,
+      "profile_hidden": true,
+      "unmask_hidden": true,
+      "keyboard_preview_loaded": true,
+      "masked_default": true
+    }
+  },
+  "console_errors": [],
+  "expected_network_console_entries": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+  ],
+  "expected_network_note": "Includes the intentional duplicate schema-diff 422 response and browser favicon 404; no JavaScript page errors occurred.",
+  "ui_walkthrough_passed": true
+}

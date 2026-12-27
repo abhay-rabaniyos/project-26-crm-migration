@@ -152,3 +152,30 @@ Prepared 2026-12-26 under the owner P02 authorization.
 | Gap register | `docs/gap-analysis/GAP_REGISTER.csv` (P02 rows) |
 | Customer validation queue | `docs/Customer_Validation_Queue/P02_Business_Questions.md` |
 | Owner / reviewer | **PENDING** independent owner review; P02 acceptance not claimed; no P03 work authorized |
+
+## Repository linkage — P03 schema discovery and profiling
+
+Prepared 2026-12-26 under the owner P03 authorization posted with the P02 closure review.
+
+| Linkage field | Value |
+| --- | --- |
+| Approved P03 starting revision | `65f27c05f6998beaafeeaddf7993f632622d9e7c` |
+| Exact P03 tested implementation commit | `89c4aecbb0934858039fb1c82a218e681d59d458` |
+| Source comparison | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/65f27c05f6998beaafeeaddf7993f632622d9e7c...89c4aecbb0934858039fb1c82a218e681d59d458 |
+| Public application repository | `https://github.com/abhay-rabaniyos/project-26-crm-migration` |
+| Public evidence repository | `https://github.com/abhay-rabaniyos/project-26-review-evidence` |
+| New migration | `backend/app/db/migrations/0006_p03_discovery_profiling.sql` |
+| Schema after 0006 | 19 tables, 171 constraints, 23 triggers |
+| Backend full suite | `docs/phase-evidence/P03/logs/pytest-p03-full.log` — 115 passed, 1 warning, exit 0 |
+| P00 regression | `docs/phase-evidence/P03/logs/pytest-p00-regression.log` — 33 passed, exit 0 |
+| Frontend build | `docs/phase-evidence/P03/logs/frontend-build-p03.log` — passed, exit 0 |
+| Discovery, drift, masking and RF-P02-03 validation | `docs/phase-evidence/P03/validation/P03_DISCOVERY_VALIDATION.json` — 19/19 checks passed |
+| Browser walkthrough | `docs/phase-evidence/P03/ui/P03_UI_WALKTHROUGH.json` — 5 steps PASS, 5 screenshots, 0 JS console errors |
+| Repomix | `docs/phase-evidence/P03/repomix/repomix-output.xml`; SHA-256 `918643fa1512bc5dfcf2367d24aa4e680c5d132a170d3b123d947b2defe60830`; 951,630 bytes; 109 included of 253 tracked |
+| Evidence manifest | `docs/phase-evidence/P03/P03_EVIDENCE_MANIFEST.csv`; `SHA256SUMS` |
+| Completion report | `docs/phase-evidence/P03/P03_COMPLETION_REPORT.md` |
+| Decisions and provenance | `docs/phase-evidence/P03/P03_DECISION_DISPOSITIONS_AND_PROVENANCE.md` |
+| Validation results | `docs/phase-evidence/P03/validation/P03_VALIDATION_RESULTS.csv` |
+| Gap register | `docs/gap-analysis/GAP_REGISTER.csv` (P03 rows; RF-P02-01..04 canonicalized) |
+| Customer validation queue | `docs/Customer_Validation_Queue/P03_Business_Questions.md` |
+| Owner / reviewer | **PENDING** independent owner review; P03 acceptance not claimed; no P04 work authorized |
