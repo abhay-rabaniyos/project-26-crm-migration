@@ -25,9 +25,10 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0004_mapping_submission_review_workflow",
         "0005_connector_snapshots",
         "0006_p03_discovery_profiling",
+        "0007_p04_mapping",
     ]
     assert [row["status"] for row in first] == [
-        "applied", "applied", "applied", "applied", "applied", "applied"
+        "applied", "applied", "applied", "applied", "applied", "applied", "applied"
     ]
     assert all(row["checksum"] for row in first)
 
@@ -65,6 +66,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "connector_snapshots",
         "acquisition_jobs",
     } <= tables
+    assert {"mapping_sets", "mapping_versions"} <= tables
     for constraint in (
         "projects_tenant_external_id_key",
         "projects_tenant_id_id_key",
@@ -88,6 +90,12 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "mapping_drafts_author_identity_fk",
         "mapping_drafts_artifact_binding_key",
         "memberships_tenant_id_id_user_key",
+        "mapping_sets_project_fk",
+        "mapping_sets_source_connection_fk",
+        "mapping_versions_set_fk",
+        "mapping_versions_set_version_key",
+        "mapping_versions_parent_fk",
+        "mapping_versions_artifact_sha256_check",
     ):
         assert constraint in constraints
 
@@ -112,10 +120,14 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "connector_connections_require_active_project",
         "connector_snapshots_require_active_project",
         "acquisition_jobs_require_active_project",
+        "mapping_versions_immutable",
+        "mapping_sets_require_active_project",
+        "mapping_versions_require_active_project",
     } <= triggers
 
     second = apply_migrations(url)
     assert [row["status"] for row in second] == [
+        "skipped",
         "skipped",
         "skipped",
         "skipped",
@@ -142,7 +154,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 6
+    assert count == 7
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

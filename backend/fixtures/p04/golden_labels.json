@@ -1,0 +1,78 @@
+{
+  "status": "PROVISIONAL_NOT_INDEPENDENT",
+  "note": "Derived from the supplied Set 02 expected_seed_contract.json target contract. These labels are NOT independently authored or frozen by a reviewer. Independent frozen labels remain OPEN (DEC-07 / GAP-P03-08 / CQ-P04-01).",
+  "rules_version": "p04-rules-v1",
+  "domains": {
+    "crm": {
+      "source_fixtures": {
+        "crm_source_accounts": "crm_source_accounts.csv",
+        "crm_source_contacts": "crm_source_contacts.csv"
+      },
+      "target_objects": {
+        "organizations": [
+          {"name": "id", "type": "text", "nullable": false, "primary_key": true},
+          {"name": "organization_name", "type": "text", "nullable": false, "primary_key": false},
+          {"name": "created_at", "type": "date", "nullable": false, "primary_key": false}
+        ],
+        "people": [
+          {"name": "id", "type": "text", "nullable": false, "primary_key": true},
+          {"name": "organization_id", "type": "text", "nullable": false, "primary_key": false},
+          {"name": "email_address", "type": "text", "nullable": false, "primary_key": false},
+          {"name": "created_at", "type": "date", "nullable": false, "primary_key": false}
+        ]
+      },
+      "required_target_fields": [
+        "organizations.id",
+        "organizations.organization_name",
+        "organizations.created_at",
+        "people.id",
+        "people.organization_id",
+        "people.email_address",
+        "people.created_at"
+      ],
+      "labels": [
+        {"source_field": "crm_source_accounts.account_id", "target_field": "organizations.id"},
+        {"source_field": "crm_source_accounts.name", "target_field": "organizations.organization_name"},
+        {"source_field": "crm_source_accounts.created_on", "target_field": "organizations.created_at"},
+        {"source_field": "crm_source_contacts.contact_id", "target_field": "people.id"},
+        {"source_field": "crm_source_contacts.account_id", "target_field": "people.organization_id"},
+        {"source_field": "crm_source_contacts.email", "target_field": "people.email_address"},
+        {"source_field": "crm_source_contacts.created_on", "target_field": "people.created_at"}
+      ]
+    },
+    "academic": {
+      "source_fixtures": {
+        "academic_source_students": "academic_source_students.csv",
+        "academic_source_enrolments": "academic_source_enrolments.csv"
+      },
+      "target_objects": {
+        "students": [
+          {"name": "id", "type": "text", "nullable": false, "primary_key": true},
+          {"name": "name", "type": "text", "nullable": false, "primary_key": false},
+          {"name": "start_date", "type": "date", "nullable": false, "primary_key": false}
+        ],
+        "registrations": [
+          {"name": "id", "type": "text", "nullable": false, "primary_key": true},
+          {"name": "student_id", "type": "text", "nullable": false, "primary_key": false},
+          {"name": "course_id", "type": "text", "nullable": false, "primary_key": false}
+        ]
+      },
+      "required_target_fields": [
+        "students.id",
+        "students.name",
+        "students.start_date",
+        "registrations.id",
+        "registrations.student_id",
+        "registrations.course_id"
+      ],
+      "labels": [
+        {"source_field": "academic_source_students.learner_code", "target_field": "students.id"},
+        {"source_field": "academic_source_students.display_name", "target_field": "students.name"},
+        {"source_field": "academic_source_students.joined_on", "target_field": "students.start_date"},
+        {"source_field": "academic_source_enrolments.enrolment_code", "target_field": "registrations.id"},
+        {"source_field": "academic_source_enrolments.learner_code", "target_field": "registrations.student_id"},
+        {"source_field": "academic_source_enrolments.course_code", "target_field": "registrations.course_id"}
+      ]
+    }
+  }
+}

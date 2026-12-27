@@ -801,6 +801,200 @@ export const listStaleMarkers = (subject: string, projectId: string) =>
     `/api/v1/projects/${projectId}/stale-markers`,
   );
 
+export type MappingScoreComponent = {
+  component: string;
+  satisfied: boolean;
+  max_points: number;
+  points: number;
+  note: string;
+};
+
+export type MappingCandidate = {
+  source_field: string;
+  source_object: string;
+  source_column: string;
+  source_type: string | null;
+  rule: string;
+  alias: string;
+  rule_priority: number;
+  type_compatible: boolean;
+  entity_evidence: boolean;
+  entity_mismatch: boolean;
+  blocking_reasons: string[];
+  score: number;
+  score_components: MappingScoreComponent[];
+  eligible_for_auto: boolean;
+};
+
+export type MappingDisposition =
+  | 'AUTO_DIRECT'
+  | 'REVIEW_REQUIRED'
+  | 'UNMAPPED'
+  | 'IGNORE_WITH_REASON'
+  | 'DEFAULT'
+  | 'TRANSFORM'
+  | 'LOOKUP';
+
+export type MappingField = {
+  target_field: string;
+  target_object: string;
+  target_column: string;
+  target_type: string | null;
+  target_nullable: boolean | null;
+  target_constraint_status: string;
+  target_required: boolean;
+  source_field: string | null;
+  source_type: string | null;
+  disposition: MappingDisposition;
+  review_required: boolean;
+  reason_codes: string[];
+  review_reasons: string[];
+  score: number;
+  score_version: string;
+  score_components: MappingScoreComponent[];
+  candidates: MappingCandidate[];
+  evidence: Record<string, unknown>;
+  explicit: boolean;
+  reason: string | null;
+  default_value: unknown;
+  transform: unknown;
+  lookup: unknown;
+};
+
+export type MappingCoverage = {
+  target_fields: number;
+  required_fields: number;
+  required_covered: number;
+  required_coverage: number | null;
+  auto_accepted: number;
+  review_required: number;
+  disposition_counts: Record<string, number>;
+  every_field_has_explicit_disposition: boolean;
+  uncovered_required_fields: string[];
+  source_fields_referenced: number;
+  per_object: Record<
+    string,
+    {
+      target_fields: number;
+      required_fields: number;
+      required_covered: number;
+      review_required: number;
+      dispositions: Record<string, number>;
+    }
+  >;
+  note: string;
+};
+
+export type MappingVersionSummary = {
+  id: string;
+  mapping_set_id: string;
+  version: number;
+  parent_version_id: string | null;
+  source_connection_id: string;
+  target_connection_id: string;
+  source_schema_snapshot_id: string;
+  target_schema_snapshot_id: string;
+  source_schema_hash: string;
+  target_schema_hash: string;
+  rules_version: string;
+  engine_version: string;
+  score_version: string;
+  artifact_sha256: string;
+  approval_inherited: boolean;
+  stale: boolean;
+  stale_markers: StaleMarker[];
+  coverage: MappingCoverage;
+  created_at: string;
+};
+
+export type MappingVersion = MappingVersionSummary & {
+  fields: MappingField[];
+  artifact: {
+    engine_version: string;
+    rules_version: string;
+    score_version: string;
+    version: number;
+    parent_version_id: string | null;
+    approval_inherited: boolean;
+    domains: string[];
+    bindings: Record<string, unknown>;
+    fields: MappingField[];
+    coverage: MappingCoverage;
+    note: string;
+  };
+  mapping_set?: MappingSet;
+};
+
+export type MappingSet = {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  source_connection_id: string;
+  target_connection_id: string;
+  source_schema_snapshot_id: string;
+  target_schema_snapshot_id: string;
+  rules_version: string;
+  engine_version: string;
+  score_version: string;
+  created_at: string;
+  latest_version: MappingVersionSummary | null;
+  versions: MappingVersionSummary[];
+};
+
+export type MappingSetListResponse = {
+  items: MappingSet[];
+  total: number;
+};
+
+export type MappingDispositionInput = {
+  target_field: string;
+  disposition: MappingDisposition;
+  source_field?: string | null;
+  reason?: string | null;
+  default_value?: unknown;
+  transform?: unknown;
+  lookup?: unknown;
+};
+
+export const listMappingSets = (subject: string, projectId: string) =>
+  scopedRequest<MappingSetListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-sets`,
+  );
+
+export const generateMappingSet = (
+  subject: string,
+  projectId: string,
+  payload: { source_schema_snapshot_id: string; target_schema_snapshot_id: string },
+) =>
+  scopedRequest<MappingVersion>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-sets`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
+export const getMappingVersion = (
+  subject: string,
+  projectId: string,
+  versionId: string,
+) =>
+  scopedRequest<MappingVersion>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-versions/${versionId}`,
+  );
+
+export const createMappingVersion = (
+  subject: string,
+  projectId: string,
+  setId: string,
+  dispositions: MappingDispositionInput[],
+) =>
+  scopedRequest<MappingVersion>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-sets/${setId}/versions`,
+    { method: 'POST', body: JSON.stringify({ dispositions }) },
+  );
+
 export const getMaskedPreview = (
   subject: string,
   projectId: string,
