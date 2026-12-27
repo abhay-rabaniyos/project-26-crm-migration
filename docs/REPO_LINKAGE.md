@@ -191,7 +191,7 @@ bounded correction submission (RF-P04-01..05).
 | Initial P04 tested implementation commit | `fd42abd297ca93fde95bdac9809feef69f447a1d` |
 | Initial P04 evidence revision | `9ec3f498a1bd2286f4ad6bf5c3addbc147b929b3` |
 | Corrected P04 tested implementation commit | `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
-| Corrected evidence revision | This evidence commit (record the SHA after commit; do not invent) |
+| Corrected evidence revision | `6a3aa7be755e6a9100230b71b2376e8a416be142` |
 | Previous-to-corrected comparison | https://github.com/abhay-rabaniyos/project-26-crm-migration/compare/fd42abd297ca93fde95bdac9809feef69f447a1d...a103d5bd8459ad6a776eff0d29c1fb254416452f |
 | Public application repository | `https://github.com/abhay-rabaniyos/project-26-crm-migration` |
 | Separate evidence repository | None supplied; evidence is in the same repository under `docs/phase-evidence/P04/` |
@@ -213,5 +213,5 @@ bounded correction submission (RF-P04-01..05).
 | Customer validation queue | `docs/Customer_Validation_Queue/P04_Business_Questions.md` |
 | Golden labels | `PROVISIONAL_NOT_INDEPENDENT` — independent frozen labels remain OPEN (`GAP-P04-04`, `CQ-P04-01`); protocol prepared, not executed |
 | P04 discussion URL / instructions repository SHA | **NOT_PROVIDED_PENDING** — local v1.0.1 checksums in `docs/phase-evidence/P04/source/instructions_sha256.txt` |
-| Push status | Local commits only; publication status recorded in handoff message |
+| Push status | Pushed to `personal-app` `main` (`9ec3f49..6a3aa7b`); no force-push |
 | Owner / reviewer | **PENDING** bounded correction review; P04 acceptance not claimed; independent evaluation nonblocking and pending; no P05 work started |
