@@ -314,7 +314,7 @@ def test_v04_01_exact_alias_review_and_explicit_dispositions(monkeypatch, seeded
     edited = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{version['mapping_set_id']}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": dispositions},
+        json={"expected_parent_version_id": version["id"], "dispositions": dispositions},
     )
     assert edited.status_code == 201, edited.text
     v2 = edited.json()
@@ -389,12 +389,13 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
         }
         for item in version["fields"]
     ]
+    parent = version["id"]
 
     # Missing explicit disposition for a destination field is rejected.
     missing = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": base[:-1]},
+        json={"expected_parent_version_id": parent, "dispositions": base[:-1]},
     )
     assert missing.status_code == 422
     assert missing.json()["error"]["code"] == "MAPPING_DISPOSITION_MISSING"
@@ -408,7 +409,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     response = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": ignore},
+        json={"expected_parent_version_id": parent, "dispositions": ignore},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "MAPPING_REASON_REQUIRED"
@@ -419,7 +420,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     response = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": default_without_value},
+        json={"expected_parent_version_id": parent, "dispositions": default_without_value},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "MAPPING_DEFAULT_REQUIRED"
@@ -427,7 +428,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     response = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": duplicate},
+        json={"expected_parent_version_id": parent, "dispositions": duplicate},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "MAPPING_DISPOSITION_DUPLICATE"
@@ -436,7 +437,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     response = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": unknown},
+        json={"expected_parent_version_id": parent, "dispositions": unknown},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "MAPPING_TARGET_FIELD_UNKNOWN"
@@ -456,7 +457,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     reviewer_edit = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_REVIEWER},
-        json={"dispositions": base},
+        json={"expected_parent_version_id": parent, "dispositions": base},
     )
     assert reviewer_edit.status_code == 403
     # Reviewer can read.
@@ -486,7 +487,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     beta_edit = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: BETA_ANALYST},
-        json={"dispositions": base},
+        json={"expected_parent_version_id": parent, "dispositions": base},
     )
     assert beta_edit.status_code in (403, 404)
 
@@ -522,7 +523,7 @@ def test_v04_01_negative_dispositions_roles_tenant_and_archived(
     archived_edit = client.post(
         f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions",
         headers={HEADER: ALPHA_ANALYST},
-        json={"dispositions": base},
+        json={"expected_parent_version_id": parent, "dispositions": base},
     )
     assert archived_edit.status_code == 409
 
@@ -805,3 +806,481 @@ def test_v04_04_immutability_audit_and_no_destination_or_ai_use(
             headers={HEADER: ALPHA_ANALYST},
         ).json()["normalized_schema"]
     )
+
+
+# ------------------------------------------------------- RF-P04 corrections
+
+
+def _base_dispositions(fields: list[dict]) -> list[dict]:
+    return [
+        {
+            "target_field": item["target_field"],
+            "disposition": "UNMAPPED",
+            "source_field": None,
+        }
+        for item in fields
+    ]
+
+
+def test_rf_p04_01_blocked_candidate_auto_direct_rejected_api(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    source = _create_source_schema(
+        monkeypatch, ALPHA_PROJECT, "rf01-blocked-source", "crm_source_contacts.csv"
+    )
+    target = _insert_target_schema(seeded_database_url, ALPHA_PROJECT, "crm")
+    created = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "source_schema_snapshot_id": source["id"],
+            "target_schema_snapshot_id": target["id"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    version = created.json()
+    fields = {item["target_field"]: item for item in version["fields"]}
+    blocked = fields["people.created_at"]
+    assert blocked["disposition"] == "REVIEW_REQUIRED"
+    assert "TYPE_INCOMPATIBLE" in blocked["review_reasons"]
+    payload = _base_dispositions(version["fields"])
+    for entry in payload:
+        if entry["target_field"] == "people.created_at":
+            entry["disposition"] = "AUTO_DIRECT"
+            entry["source_field"] = blocked["source_field"]
+    response = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{version['mapping_set_id']}/versions",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "expected_parent_version_id": version["id"],
+            "dispositions": payload,
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "MAPPING_AUTO_CANDIDATE_INELIGIBLE"
+    with psycopg.connect(seeded_database_url) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s",
+            (version["mapping_set_id"],),
+        ).fetchone()[0]
+    assert count == 1
+    # The same candidate remains valid for explicit REVIEW_REQUIRED.
+    payload_for_review = _base_dispositions(version["fields"])
+    for entry in payload_for_review:
+        if entry["target_field"] == "people.created_at":
+            entry["disposition"] = "REVIEW_REQUIRED"
+            entry["source_field"] = blocked["source_field"]
+    accepted = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{version['mapping_set_id']}/versions",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "expected_parent_version_id": version["id"],
+            "dispositions": payload_for_review,
+        },
+    )
+    assert accepted.status_code == 201, accepted.text
+    assert accepted.json()["coverage"]["auto_accepted"] == 0
+    assert accepted.json()["coverage"]["required_covered"] == 0
+
+
+def test_rf_p04_01_auto_source_collision_rejected_unit():
+    from app.mapping.engine import MappingValidationError, validate_dispositions
+
+    source = normalize_discovered_schema(
+        {
+            "objects": [
+                {
+                    "name": "organizations",
+                    "columns": [{"name": "display_name", "type": "text"}],
+                }
+            ]
+        },
+        connector_type="CSV",
+        direction="SOURCE",
+    )
+    target = normalize_discovered_schema(
+        {
+            "objects": [
+                {
+                    "name": "organizations",
+                    "columns": [
+                        {"name": "name", "type": "text", "nullable": False},
+                        {"name": "organization_name", "type": "text", "nullable": False},
+                    ],
+                }
+            ]
+        },
+        connector_type="POSTGRESQL",
+        direction="DESTINATION",
+    )
+    artifact = build_mapping_artifact(source, target, bindings={"test": "rf01-collision"})
+    fields = {item["target_field"]: item for item in artifact["fields"]}
+    for item in fields.values():
+        assert item["disposition"] == "REVIEW_REQUIRED"
+    supplied = [
+        {
+            "target_field": "organizations.name",
+            "disposition": "AUTO_DIRECT",
+            "source_field": "organizations.display_name",
+        },
+        {
+            "target_field": "organizations.organization_name",
+            "disposition": "AUTO_DIRECT",
+            "source_field": "organizations.display_name",
+        },
+    ]
+    with pytest.raises(MappingValidationError) as error:
+        validate_dispositions(
+            artifact=artifact, supplied=supplied, source_schema=source
+        )
+    assert error.value.code == "MAPPING_AUTO_SOURCE_COLLISION"
+
+
+def test_rf_p04_02_coverage_consistency_unit():
+    from app.mapping.engine import compute_coverage
+
+    note = "Score is an explainable deterministic rank, not a probability."
+    fields = [
+        {
+            "target_field": "a.auto_blocked",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "AUTO_DIRECT",
+            "source_field": "s.x",
+            "review_reasons": ["TYPE_INCOMPATIBLE"],
+            "auto_eligible": False,
+        },
+        {
+            "target_field": "a.default_empty",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "DEFAULT",
+            "default_value": "   ",
+        },
+        {
+            "target_field": "a.transform_bad",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "TRANSFORM",
+            "source_field": "s.x",
+            "transform": "os.system('rm -rf /')",
+        },
+        {
+            "target_field": "a.lookup_bad",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "LOOKUP",
+            "source_field": "s.x",
+            "lookup": "SELECT * FROM users; --",
+        },
+        {
+            "target_field": "a.review",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "REVIEW_REQUIRED",
+            "source_field": "s.x",
+            "review_reasons": ["CANDIDATE_COLLISION"],
+        },
+        {
+            "target_field": "a.default_ok",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "DEFAULT",
+            "default_value": "Unknown",
+        },
+        {
+            "target_field": "a.transform_ok",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "TRANSFORM",
+            "source_field": "s.x",
+            "transform": "parse_date",
+        },
+        {
+            "target_field": "a.lookup_ok",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "LOOKUP",
+            "source_field": "s.x",
+            "lookup": "status_lookup",
+        },
+        {
+            "target_field": "a.auto_ok",
+            "target_object": "a",
+            "target_required": True,
+            "disposition": "AUTO_DIRECT",
+            "source_field": "s.x",
+            "review_reasons": [],
+            "auto_eligible": True,
+        },
+    ]
+    for field in fields:
+        field["evidence"] = {"note": note}
+    coverage = compute_coverage(fields)
+    assert coverage["required_fields"] == 9
+    assert coverage["required_covered"] == 4
+    assert coverage["auto_accepted"] == 1
+    assert sorted(coverage["uncovered_required_fields"]) == [
+        "a.auto_blocked",
+        "a.default_empty",
+        "a.lookup_bad",
+        "a.review",
+        "a.transform_bad",
+    ]
+    assert coverage["required_covered"] == (
+        coverage["required_fields"] - len(coverage["uncovered_required_fields"])
+    )
+    assert coverage["draft_only"] is True
+    assert coverage["approval_status"] == "NOT_APPLICABLE_P04"
+    assert coverage["migration_readiness"] == "NOT_EVALUATED"
+
+
+def test_rf_p04_03_stale_conflict_invalid_ids_and_concurrent_edit(
+    monkeypatch, seeded_database_url
+):
+    _enable(monkeypatch, seeded_database_url)
+    source = _create_source_schema(
+        monkeypatch, ALPHA_PROJECT, "rf03-concurrency-source", "crm_source_contacts.csv"
+    )
+    target = _insert_target_schema(seeded_database_url, ALPHA_PROJECT, "crm")
+    created = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "source_schema_snapshot_id": source["id"],
+            "target_schema_snapshot_id": target["id"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    v1 = created.json()
+    set_id = v1["mapping_set_id"]
+    base = _base_dispositions(v1["fields"])
+    path = f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions"
+
+    missing_parent = client.post(
+        path, headers={HEADER: ALPHA_ANALYST}, json={"dispositions": base}
+    )
+    assert missing_parent.status_code == 422
+    bad_parent = client.post(
+        path,
+        headers={HEADER: ALPHA_ANALYST},
+        json={"expected_parent_version_id": "not-a-uuid", "dispositions": base},
+    )
+    assert bad_parent.status_code == 422
+
+    v2 = client.post(
+        path,
+        headers={HEADER: ALPHA_ANALYST},
+        json={"expected_parent_version_id": v1["id"], "dispositions": base},
+    )
+    assert v2.status_code == 201, v2.text
+    v2_body = v2.json()
+    assert v2_body["version"] == 2
+    assert v2_body["parent_version_id"] == v1["id"]
+
+    stale = client.post(
+        path,
+        headers={HEADER: ALPHA_ANALYST},
+        json={"expected_parent_version_id": v1["id"], "dispositions": base},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "MAPPING_VERSION_CONFLICT"
+
+    unknown_parent = client.post(
+        path,
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "expected_parent_version_id": "aaaaaaaa-0000-4000-8000-000000000000",
+            "dispositions": base,
+        },
+    )
+    assert unknown_parent.status_code == 409
+    unknown_set = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/aaaaaaaa-0000-4000-8000-000000000000/versions",
+        headers={HEADER: ALPHA_ANALYST},
+        json={"expected_parent_version_id": v2_body["id"], "dispositions": base},
+    )
+    assert unknown_set.status_code == 404
+    cross_scope = client.post(
+        path,
+        headers={HEADER: BETA_ANALYST},
+        json={"expected_parent_version_id": v2_body["id"], "dispositions": base},
+    )
+    assert cross_scope.status_code in (403, 404)
+
+    with psycopg.connect(seeded_database_url) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s", (set_id,)
+        ).fetchone()[0]
+    assert count == 2
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    def worker(transform: str):
+        local_client = TestClient(app)
+        payload = _base_dispositions(v2_body["fields"])
+        for entry in payload:
+            if entry["target_field"] == "people.email_address":
+                entry["disposition"] = "TRANSFORM"
+                entry["source_field"] = "crm_source_contacts.email"
+                entry["transform"] = transform
+        return local_client.post(
+            path,
+            headers={HEADER: ALPHA_ANALYST},
+            json={"expected_parent_version_id": v2_body["id"], "dispositions": payload},
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = sorted(pool.map(worker, ["trim", "parse_date"]))
+    assert statuses == [201, 409], statuses
+    with psycopg.connect(seeded_database_url) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s", (set_id,)
+        ).fetchone()[0]
+    assert count == 3
+
+
+def test_rf_p04_04_disposition_parameter_validation(monkeypatch, seeded_database_url):
+    _enable(monkeypatch, seeded_database_url)
+    source = _create_source_schema(
+        monkeypatch, ALPHA_PROJECT, "rf04-params-source", "crm_source_contacts.csv"
+    )
+    target = _insert_target_schema(seeded_database_url, ALPHA_PROJECT, "crm")
+    created = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "source_schema_snapshot_id": source["id"],
+            "target_schema_snapshot_id": target["id"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    v1 = created.json()
+    set_id = v1["mapping_set_id"]
+    path = f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{set_id}/versions"
+
+    def post_with(target_field: str, patch: dict):
+        payload = _base_dispositions(v1["fields"])
+        for entry in payload:
+            if entry["target_field"] == target_field:
+                entry.update(patch)
+        return client.post(
+            path,
+            headers={HEADER: ALPHA_ANALYST},
+            json={"expected_parent_version_id": v1["id"], "dispositions": payload},
+        )
+
+    for transform in ("os.system('id')", "SELECT 1", {"op": "parse_date"}, ["trim"]):
+        response = post_with(
+            "people.email_address",
+            {
+                "disposition": "TRANSFORM",
+                "source_field": "crm_source_contacts.email",
+                "transform": transform,
+            },
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] in {
+            "MAPPING_TRANSFORM_INVALID",
+            "MAPPING_TRANSFORM_UNSUPPORTED",
+        }
+    unsupported = post_with(
+        "people.email_address",
+        {
+            "disposition": "TRANSFORM",
+            "source_field": "crm_source_contacts.email",
+            "transform": "drop_table",
+        },
+    )
+    assert unsupported.status_code == 422
+    assert unsupported.json()["error"]["code"] == "MAPPING_TRANSFORM_UNSUPPORTED"
+
+    for lookup in (
+        "SELECT * FROM users; --",
+        "lookup set with spaces",
+        {"lookup_set": "status_map", "sql": "SELECT 1"},
+        {"lookup_key": "status_map"},
+        ["status_map"],
+    ):
+        response = post_with(
+            "people.email_address",
+            {
+                "disposition": "LOOKUP",
+                "source_field": "crm_source_contacts.email",
+                "lookup": lookup,
+            },
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "MAPPING_LOOKUP_INVALID"
+
+    for patch, code in (
+        (
+            {"disposition": "DEFAULT", "default_value": {"a": 1}},
+            "MAPPING_DEFAULT_INVALID_TYPE",
+        ),
+        (
+            {"disposition": "DEFAULT", "default_value": 5},
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+        ),
+        (
+            {"disposition": "DEFAULT", "default_value": "2026-01-01"},
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+        ),
+    ):
+        target_field = (
+            "organizations.created_at"
+            if patch["default_value"] == "2026-01-01"
+            else "organizations.organization_name"
+        )
+        response = post_with(target_field, patch)
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == code
+
+    response = post_with(
+        "people.created_at",
+        {"disposition": "TRANSFORM", "source_field": None, "transform": "parse_date"},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "MAPPING_SOURCE_REQUIRED"
+
+    with psycopg.connect(seeded_database_url) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s", (set_id,)
+        ).fetchone()[0]
+    assert count == 1
+
+    payload = _base_dispositions(v1["fields"])
+    for entry in payload:
+        if entry["target_field"] == "people.created_at":
+            entry.update(
+                {
+                    "disposition": "TRANSFORM",
+                    "source_field": "crm_source_contacts.created_on",
+                    "transform": "parse_date",
+                }
+            )
+        elif entry["target_field"] == "people.email_address":
+            entry.update(
+                {
+                    "disposition": "LOOKUP",
+                    "source_field": "crm_source_contacts.email",
+                    "lookup": {"lookup_set": "email_lookup", "lookup_key": "email"},
+                }
+            )
+        elif entry["target_field"] == "organizations.organization_name":
+            entry.update({"disposition": "DEFAULT", "default_value": "Unknown"})
+    accepted = client.post(
+        path,
+        headers={HEADER: ALPHA_ANALYST},
+        json={"expected_parent_version_id": v1["id"], "dispositions": payload},
+    )
+    assert accepted.status_code == 201, accepted.text
+    body = accepted.json()
+    assert body["coverage"]["required_covered"] == 3
+    assert sorted(body["coverage"]["uncovered_required_fields"]) == [
+        "organizations.created_at",
+        "organizations.id",
+        "people.id",
+        "people.organization_id",
+    ]

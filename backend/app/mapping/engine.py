@@ -34,6 +34,23 @@ DISPOSITIONS = (
 )
 COVERED_DISPOSITIONS = ("AUTO_DIRECT", "DEFAULT", "TRANSFORM", "LOOKUP")
 
+# Approved non-executing operation references for P04. Each reference is an
+# identifier only. P04 does not execute transforms or lookups; execution
+# validation remains an explicit P07 limitation.
+TRANSFORM_OPERATIONS = (
+    "trim",
+    "uppercase",
+    "lowercase",
+    "parse_date",
+    "parse_integer",
+    "parse_decimal",
+    "parse_boolean",
+)
+_SAFE_REFERENCE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,99}$")
+_INTEGER_TEXT = re.compile(r"^-?[0-9]+$")
+_NUMERIC_TEXT = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
+_LOOKUP_KEYS = {"lookup_set", "lookup_key", "lookup_value"}
+
 # Approved entity aliases, scoped to a domain. Mapping never invents keys or
 # relationships; these only connect an object name to a target entity concept.
 ENTITY_ALIASES: dict[str, dict[str, set[str]]] = {
@@ -405,9 +422,11 @@ def _evaluate_field(
         ]
         if tied:
             review_reasons.append("CANDIDATE_COLLISION")
-            chosen["blocking_reasons"] = sorted(
-                set(chosen["blocking_reasons"]) | {"CANDIDATE_COLLISION"}
-            )
+            for item in [chosen, *tied]:
+                item["blocking_reasons"] = sorted(
+                    set(item["blocking_reasons"]) | {"CANDIDATE_COLLISION"}
+                )
+                item["eligible_for_auto"] = False
         for reason in chosen["blocking_reasons"]:
             if reason not in review_reasons:
                 review_reasons.append(reason)
@@ -439,6 +458,9 @@ def _evaluate_field(
         "source_type": chosen["source_type"] if chosen else None,
         "disposition": disposition,
         "review_required": disposition == "REVIEW_REQUIRED",
+        "auto_eligible": bool(
+            chosen is not None and chosen["eligible_for_auto"] and not review_reasons
+        ),
         "reason_codes": reason_codes,
         "review_reasons": review_reasons,
         "score": chosen["score"] if chosen else 0.0,
@@ -461,6 +483,65 @@ def _evaluate_field(
     }
 
 
+def _safe_reference(value: Any) -> bool:
+    return isinstance(value, str) and bool(_SAFE_REFERENCE.match(value.strip()))
+
+
+def _lookup_reference_valid(value: Any) -> bool:
+    if isinstance(value, str):
+        return _safe_reference(value)
+    if isinstance(value, dict):
+        if not value or set(value) - _LOOKUP_KEYS:
+            return False
+        if "lookup_set" not in value:
+            return False
+        return all(_safe_reference(item) for item in value.values())
+    return False
+
+
+def _default_present(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    return True
+
+
+def _default_scalar(value: Any) -> bool:
+    return _default_present(value) and isinstance(value, (str, int, float, bool))
+
+
+def binding_is_valid(field: dict[str, Any]) -> bool:
+    """Single eligibility rule for coverage, accepted counts and uncovered lists.
+
+    A covered disposition needs a valid, complete binding: an eligible
+    automatic candidate, a present default value, or an explicit source and
+    approved transform operation reference, or an explicit source and safe
+    lookup reference. Invalid bindings never count as covered.
+    """
+    disposition = field.get("disposition")
+    if disposition == "AUTO_DIRECT":
+        return bool(
+            field.get("source_field")
+            and not field.get("review_reasons")
+            and field.get("auto_eligible", True)
+        )
+    if disposition == "DEFAULT":
+        return _default_scalar(field.get("default_value"))
+    if disposition == "TRANSFORM":
+        transform = field.get("transform")
+        return bool(
+            field.get("source_field")
+            and isinstance(transform, str)
+            and transform.strip() in TRANSFORM_OPERATIONS
+        )
+    if disposition == "LOOKUP":
+        return bool(
+            field.get("source_field") and _lookup_reference_valid(field.get("lookup"))
+        )
+    return False
+
+
 def compute_coverage(fields: list[dict[str, Any]]) -> dict[str, Any]:
     disposition_counts: dict[str, int] = {name: 0 for name in DISPOSITIONS}
     per_object: dict[str, dict[str, Any]] = {}
@@ -470,6 +551,7 @@ def compute_coverage(fields: list[dict[str, Any]]) -> dict[str, Any]:
     review_required = 0
     source_fields_used: set[str] = set()
     explicit_complete = True
+    uncovered_required: list[str] = []
 
     for field in fields:
         disposition = field.get("disposition")
@@ -479,12 +561,9 @@ def compute_coverage(fields: list[dict[str, Any]]) -> dict[str, Any]:
         disposition_counts[disposition] += 1
         if field.get("source_field"):
             source_fields_used.add(str(field["source_field"]))
-        covered = False
-        if disposition == "AUTO_DIRECT":
-            covered = bool(field.get("source_field")) and not field.get("review_reasons")
+        covered = binding_is_valid(field)
+        if disposition == "AUTO_DIRECT" and covered:
             auto_accepted += 1
-        elif disposition in ("DEFAULT", "TRANSFORM", "LOOKUP"):
-            covered = True
         if disposition == "REVIEW_REQUIRED":
             review_required += 1
         obj = per_object.setdefault(
@@ -505,6 +584,8 @@ def compute_coverage(fields: list[dict[str, Any]]) -> dict[str, Any]:
             if covered:
                 required_covered += 1
                 obj["required_covered"] += 1
+            else:
+                uncovered_required.append(str(field.get("target_field")))
         if disposition == "REVIEW_REQUIRED":
             obj["review_required"] += 1
 
@@ -519,16 +600,17 @@ def compute_coverage(fields: list[dict[str, Any]]) -> dict[str, Any]:
         "review_required": review_required,
         "disposition_counts": disposition_counts,
         "every_field_has_explicit_disposition": explicit_complete,
-        "uncovered_required_fields": [
-            field["target_field"]
-            for field in fields
-            if field.get("target_required")
-            and field.get("disposition")
-            not in ("AUTO_DIRECT", "DEFAULT", "TRANSFORM", "LOOKUP")
-        ],
+        "uncovered_required_fields": uncovered_required,
         "source_fields_referenced": len(source_fields_used),
         "per_object": per_object,
-        "note": "Coverage counts only explicitly bound dispositions; review and unmapped fields are not covered.",
+        "draft_only": True,
+        "approval_status": "NOT_APPLICABLE_P04",
+        "migration_readiness": "NOT_EVALUATED",
+        "note": (
+            "Draft coverage only. A field is covered when one binding is valid and "
+            "complete; invalid automatic bindings, review-required and unmapped fields "
+            "are not covered. Coverage is not an approval or migration-readiness result."
+        ),
     }
 
 
@@ -634,6 +716,7 @@ def validate_dispositions(
     }
     seen: set[str] = set()
     normalized: list[dict[str, Any]] = []
+    auto_sources: dict[str, str] = {}
     for item in supplied:
         if not isinstance(item, dict):
             raise MappingValidationError(
@@ -668,7 +751,16 @@ def validate_dispositions(
                 )
         reason = item.get("reason")
         if reason is not None:
-            reason = str(reason).strip()
+            if not isinstance(reason, str):
+                raise MappingValidationError(
+                    "MAPPING_PARAMETER_INVALID", "Reason must be text."
+                )
+            reason = reason.strip()
+            if len(reason) > 500 or any(ord(ch) < 32 for ch in reason):
+                raise MappingValidationError(
+                    "MAPPING_PARAMETER_INVALID",
+                    "Reason must be at most 500 characters without control characters.",
+                )
         default_value = item.get("default_value")
         transform = item.get("transform")
         lookup = item.get("lookup")
@@ -678,46 +770,96 @@ def validate_dispositions(
                 "MAPPING_REASON_REQUIRED",
                 "IGNORE_WITH_REASON requires a non-empty reason.",
             )
-        if disposition == "DEFAULT" and (default_value is None or default_value == ""):
-            raise MappingValidationError(
-                "MAPPING_DEFAULT_REQUIRED",
-                "DEFAULT requires an explicit default value.",
-            )
+        if disposition == "DEFAULT":
+            if not _default_present(default_value):
+                raise MappingValidationError(
+                    "MAPPING_DEFAULT_REQUIRED",
+                    "DEFAULT requires an explicit default value.",
+                )
+            _validate_default_value(default_value, current.get("target_type"))
         if disposition == "TRANSFORM":
             if not transform or (isinstance(transform, str) and not transform.strip()):
                 raise MappingValidationError(
                     "MAPPING_TRANSFORM_REQUIRED",
                     "TRANSFORM requires an approved transform reference.",
                 )
+            if not _safe_reference(transform):
+                raise MappingValidationError(
+                    "MAPPING_TRANSFORM_INVALID",
+                    "TRANSFORM must be one approved operation reference name; code and SQL text are rejected.",
+                )
+            transform = str(transform).strip()
+            if transform not in TRANSFORM_OPERATIONS:
+                raise MappingValidationError(
+                    "MAPPING_TRANSFORM_UNSUPPORTED",
+                    f"TRANSFORM operation is not approved for P04: {transform}.",
+                )
             if not source_field:
                 raise MappingValidationError(
                     "MAPPING_SOURCE_REQUIRED",
                     "TRANSFORM requires a source field.",
                 )
+        else:
+            transform = None
         if disposition == "LOOKUP":
             if not lookup or (isinstance(lookup, str) and not lookup.strip()):
                 raise MappingValidationError(
                     "MAPPING_LOOKUP_REQUIRED",
                     "LOOKUP requires an explicit lookup reference.",
                 )
+            if not _lookup_reference_valid(lookup):
+                raise MappingValidationError(
+                    "MAPPING_LOOKUP_INVALID",
+                    "LOOKUP must be an approved lookup_set reference or an object with lookup_set and optional lookup_key or lookup_value names; code and SQL text are rejected.",
+                )
+            if isinstance(lookup, dict):
+                lookup = {key: str(value).strip() for key, value in lookup.items()}
+            else:
+                lookup = str(lookup).strip()
             if not source_field:
                 raise MappingValidationError(
                     "MAPPING_SOURCE_REQUIRED",
                     "LOOKUP requires a source field.",
                 )
+        else:
+            lookup = None
+        if disposition == "DEFAULT":
+            transform = None
+            lookup = None
         if disposition == "AUTO_DIRECT":
             if not source_field:
                 raise MappingValidationError(
                     "MAPPING_SOURCE_REQUIRED",
                     "AUTO_DIRECT requires a resolved source field.",
                 )
-            if source_field not in {
-                candidate["source_field"] for candidate in current.get("candidates") or []
-            }:
+            candidate = next(
+                (
+                    candidate
+                    for candidate in current.get("candidates") or []
+                    if candidate["source_field"] == source_field
+                ),
+                None,
+            )
+            if candidate is None:
                 raise MappingValidationError(
                     "MAPPING_AUTO_CANDIDATE_NOT_FOUND",
                     "AUTO_DIRECT must reference a deterministic candidate for this field.",
                 )
+            if (
+                candidate.get("blocking_reasons")
+                or not candidate.get("type_compatible")
+                or candidate.get("entity_mismatch")
+            ):
+                raise MappingValidationError(
+                    "MAPPING_AUTO_CANDIDATE_INELIGIBLE",
+                    "AUTO_DIRECT is rejected for a blocked, ambiguous or incompatible candidate; use REVIEW_REQUIRED.",
+                )
+            if source_field in auto_sources:
+                raise MappingValidationError(
+                    "MAPPING_AUTO_SOURCE_COLLISION",
+                    "One source field cannot be AUTO_DIRECT for more than one destination field.",
+                )
+            auto_sources[source_field] = target_field
         normalized.append(
             {
                 "target_field": target_field,
@@ -746,6 +888,63 @@ class MappingValidationError(ValueError):
         self.message = message
 
 
+def _validate_default_value(value: Any, target_type: Any) -> None:
+    if isinstance(value, (dict, list)) or value is None:
+        raise MappingValidationError(
+            "MAPPING_DEFAULT_INVALID_TYPE",
+            "DEFAULT value must be a single scalar value.",
+        )
+    normalized_type = str(target_type or "text")
+    if normalized_type in {"date", "timestamp"}:
+        raise MappingValidationError(
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+            "A text default is not compatible with a typed date destination; use an explicit TRANSFORM disposition.",
+        )
+    if isinstance(value, str):
+        if len(value) > 500 or any(ord(ch) < 32 for ch in value):
+            raise MappingValidationError(
+                "MAPPING_DEFAULT_INVALID_TYPE",
+                "DEFAULT text must be at most 500 characters without control characters.",
+            )
+        text = value.strip()
+        if normalized_type == "integer" and not _INTEGER_TEXT.match(text):
+            raise MappingValidationError(
+                "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+                "DEFAULT value is not compatible with the integer destination type.",
+            )
+        if normalized_type == "numeric" and not _NUMERIC_TEXT.match(text):
+            raise MappingValidationError(
+                "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+                "DEFAULT value is not compatible with the numeric destination type.",
+            )
+        if normalized_type == "boolean" and text.lower() not in {"true", "false"}:
+            raise MappingValidationError(
+                "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+                "DEFAULT value is not compatible with the boolean destination type.",
+            )
+        return
+    if normalized_type == "integer" and (isinstance(value, bool) or not isinstance(value, int)):
+        raise MappingValidationError(
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+            "DEFAULT value is not compatible with the integer destination type.",
+        )
+    if normalized_type == "numeric" and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        raise MappingValidationError(
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+            "DEFAULT value is not compatible with the numeric destination type.",
+        )
+    if normalized_type == "boolean" and not isinstance(value, bool):
+        raise MappingValidationError(
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+            "DEFAULT value is not compatible with the boolean destination type.",
+        )
+    if normalized_type in {"text", "string"} and not isinstance(value, str):
+        raise MappingValidationError(
+            "MAPPING_DEFAULT_TYPE_INCOMPATIBLE",
+            "DEFAULT value is not compatible with the text destination type.",
+        )
+
+
 def apply_dispositions(
     artifact: dict[str, Any],
     normalized: list[dict[str, Any]],
@@ -764,6 +963,7 @@ def apply_dispositions(
         updated["default_value"] = chosen["default_value"]
         updated["transform"] = chosen["transform"]
         updated["lookup"] = chosen["lookup"]
+        updated["auto_eligible"] = False
         if chosen["disposition"] == "AUTO_DIRECT":
             candidate = next(
                 (
@@ -777,6 +977,32 @@ def apply_dispositions(
                 updated["source_type"] = candidate["source_type"]
                 updated["score"] = candidate["score"]
                 updated["score_components"] = candidate["score_components"]
+                updated["auto_eligible"] = True
+                updated["review_reasons"] = []
+                updated["reason_codes"] = [candidate["rule"]] + (
+                    ["ENTITY_EVIDENCE_MATCH"] if candidate["entity_evidence"] else []
+                )
+                evidence = dict(field.get("evidence") or {})
+                evidence.update(
+                    {
+                        "rule": candidate["rule"],
+                        "alias": candidate["alias"],
+                        "type_compatible": candidate["type_compatible"],
+                        "entity_evidence": candidate["entity_evidence"],
+                        "candidate_count": len(field.get("candidates") or []),
+                        "selected_source_field": candidate["source_field"],
+                    }
+                )
+                updated["evidence"] = evidence
+        elif chosen["disposition"] == "REVIEW_REQUIRED":
+            review_reasons = list(field.get("review_reasons") or [])
+            if not review_reasons:
+                review_reasons = ["MANUAL_REVIEW"]
+            updated["review_reasons"] = review_reasons
+            updated["reason_codes"] = list(review_reasons)
+        else:
+            updated["review_reasons"] = []
+            updated["reason_codes"] = [chosen["disposition"]]
         fields.append(updated)
     new_artifact = dict(artifact)
     new_artifact["fields"] = fields

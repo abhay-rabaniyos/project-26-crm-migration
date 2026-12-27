@@ -47,6 +47,7 @@ class DispositionItem(BaseModel):
 
 
 class MappingVersionCreateRequest(BaseModel):
+    expected_parent_version_id: UUID
     dispositions: list[DispositionItem]
 
 
@@ -121,6 +122,7 @@ def create_mapping_version(
             scope,
             project_id,
             set_id,
+            expected_parent_version_id=payload.expected_parent_version_id,
             dispositions=[item.model_dump() for item in payload.dispositions],
             correlation_id=_correlation_id(request),
         )

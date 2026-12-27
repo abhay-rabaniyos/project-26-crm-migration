@@ -386,10 +386,17 @@ def create_mapping_version(
     project_id: UUID,
     set_id: UUID,
     *,
+    expected_parent_version_id: UUID,
     dispositions: list[dict[str, Any]],
     correlation_id: str | None = None,
 ) -> dict[str, Any]:
-    """P04-W04: save edits as a new immutable version. Prior versions stay intact."""
+    """P04-W04: save edits as a new immutable version. Prior versions stay intact.
+
+    The edit is bound to the exact parent version the analyst reviewed. The
+    mapping set row and latest version are locked in one transaction, so a
+    stale or concurrent edit gets a controlled 409 conflict and creates no
+    new version.
+    """
     require_project_access(
         db,
         scope,
@@ -400,25 +407,106 @@ def create_mapping_version(
         correlation_id=correlation_id,
     )
     mapping_set = _load_set(db, scope, project_id, set_id)
-    latest = db.execute(
-        f"""
-        SELECT {VERSION_COLUMNS} FROM mapping_versions
-        WHERE tenant_id = %s AND project_id = %s AND mapping_set_id = %s
-        ORDER BY version DESC
-        LIMIT 1
-        """,
-        (scope.tenant_id, project_id, set_id),
-    ).fetchone()
-    if latest is None:
-        raise ApiError(404, "MAPPING_VERSION_NOT_FOUND", "Mapping version was not found.")
-    source = _load_schema_snapshot(db, scope, project_id, latest["source_schema_snapshot_id"])
-    artifact = latest["artifact"] or {}
     try:
-        normalized = validate_dispositions(
-            artifact=artifact,
-            supplied=dispositions,
-            source_schema=source["normalized_schema"] or {},
-        )
+        with db.transaction():
+            locked_set = db.execute(
+                f"""
+                SELECT {SET_COLUMNS} FROM mapping_sets
+                WHERE tenant_id = %s AND project_id = %s AND id = %s
+                FOR UPDATE
+                """,
+                (scope.tenant_id, project_id, set_id),
+            ).fetchone()
+            if locked_set is None:
+                raise ApiError(404, "MAPPING_SET_NOT_FOUND", "Mapping set was not found.")
+            latest = db.execute(
+                f"""
+                SELECT {VERSION_COLUMNS} FROM mapping_versions
+                WHERE tenant_id = %s AND project_id = %s AND mapping_set_id = %s
+                ORDER BY version DESC
+                LIMIT 1
+                FOR UPDATE
+                """,
+                (scope.tenant_id, project_id, set_id),
+            ).fetchone()
+            if latest is None:
+                raise ApiError(
+                    404, "MAPPING_VERSION_NOT_FOUND", "Mapping version was not found."
+                )
+            if str(expected_parent_version_id) != str(latest["id"]):
+                raise ApiError(
+                    409,
+                    "MAPPING_VERSION_CONFLICT",
+                    "Mapping draft changed since it was loaded. Reload the latest version and retry.",
+                )
+            source = _load_schema_snapshot(
+                db, scope, project_id, latest["source_schema_snapshot_id"]
+            )
+            artifact = latest["artifact"] or {}
+            normalized = validate_dispositions(
+                artifact=artifact,
+                supplied=dispositions,
+                source_schema=source["normalized_schema"] or {},
+            )
+            new_version = int(latest["version"]) + 1
+            new_artifact = apply_dispositions(artifact, normalized)
+            new_artifact["version"] = new_version
+            new_artifact["parent_version_id"] = str(latest["id"])
+            new_artifact["approval_inherited"] = False
+            new_artifact_sha256 = mapping_artifact_hash(new_artifact)
+            row = db.execute(
+                f"""
+                INSERT INTO mapping_versions (
+                    tenant_id, project_id, mapping_set_id, version, parent_version_id,
+                    source_connection_id, target_connection_id,
+                    source_schema_snapshot_id, target_schema_snapshot_id,
+                    source_schema_hash, target_schema_hash, rules_version,
+                    engine_version, score_version, artifact_sha256, artifact,
+                    created_by_membership_id
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING {VERSION_COLUMNS}
+                """,
+                (
+                    scope.tenant_id,
+                    project_id,
+                    locked_set["id"],
+                    new_version,
+                    latest["id"],
+                    latest["source_connection_id"],
+                    latest["target_connection_id"],
+                    latest["source_schema_snapshot_id"],
+                    latest["target_schema_snapshot_id"],
+                    latest["source_schema_hash"],
+                    latest["target_schema_hash"],
+                    latest["rules_version"],
+                    latest["engine_version"],
+                    latest["score_version"],
+                    new_artifact_sha256,
+                    Jsonb(new_artifact),
+                    scope.membership_id,
+                ),
+            ).fetchone()
+            _audit(
+                db,
+                scope,
+                project_id,
+                action="MAPPING_VERSION_CREATED",
+                entity_type="MAPPING_VERSION",
+                entity_id=row["id"],
+                correlation_id=correlation_id,
+                metadata={
+                    "mapping_set_id": locked_set["id"],
+                    "mapping_version_id": row["id"],
+                    "parent_version_id": latest["id"],
+                    "expected_parent_version_id": str(expected_parent_version_id),
+                    "version": new_version,
+                    "artifact_sha256": new_artifact_sha256,
+                    "approval_inherited": False,
+                    "required_coverage": new_artifact["coverage"]["required_coverage"],
+                    "review_required": new_artifact["coverage"]["review_required"],
+                },
+            )
     except MappingValidationError as exc:
         record_audit_event(
             db,
@@ -433,67 +521,12 @@ def create_mapping_version(
             metadata={"reason_code": exc.code, "mapping_set_id": set_id},
         )
         raise _validation_error(exc) from exc
-
-    new_version = int(latest["version"]) + 1
-    new_artifact = apply_dispositions(artifact, normalized)
-    new_artifact["version"] = new_version
-    new_artifact["parent_version_id"] = str(latest["id"])
-    new_artifact["approval_inherited"] = False
-    new_artifact_sha256 = mapping_artifact_hash(new_artifact)
-
-    with db.transaction():
-        row = db.execute(
-            f"""
-            INSERT INTO mapping_versions (
-                tenant_id, project_id, mapping_set_id, version, parent_version_id,
-                source_connection_id, target_connection_id,
-                source_schema_snapshot_id, target_schema_snapshot_id,
-                source_schema_hash, target_schema_hash, rules_version,
-                engine_version, score_version, artifact_sha256, artifact,
-                created_by_membership_id
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING {VERSION_COLUMNS}
-            """,
-            (
-                scope.tenant_id,
-                project_id,
-                mapping_set["id"],
-                new_version,
-                latest["id"],
-                latest["source_connection_id"],
-                latest["target_connection_id"],
-                latest["source_schema_snapshot_id"],
-                latest["target_schema_snapshot_id"],
-                latest["source_schema_hash"],
-                latest["target_schema_hash"],
-                latest["rules_version"],
-                latest["engine_version"],
-                latest["score_version"],
-                new_artifact_sha256,
-                Jsonb(new_artifact),
-                scope.membership_id,
-            ),
-        ).fetchone()
-        _audit(
-            db,
-            scope,
-            project_id,
-            action="MAPPING_VERSION_CREATED",
-            entity_type="MAPPING_VERSION",
-            entity_id=row["id"],
-            correlation_id=correlation_id,
-            metadata={
-                "mapping_set_id": mapping_set["id"],
-                "mapping_version_id": row["id"],
-                "parent_version_id": latest["id"],
-                "version": new_version,
-                "artifact_sha256": new_artifact_sha256,
-                "approval_inherited": False,
-                "required_coverage": new_artifact["coverage"]["required_coverage"],
-                "review_required": new_artifact["coverage"]["review_required"],
-            },
-        )
+    except psycopg.errors.UniqueViolation as exc:
+        raise ApiError(
+            409,
+            "MAPPING_VERSION_CONFLICT",
+            "Mapping draft changed since it was loaded. Reload the latest version and retry.",
+        ) from exc
     payload = _version_dict(db, scope, project_id, row)
     payload["mapping_set"] = _set_dict(db, scope, project_id, mapping_set)
     return payload

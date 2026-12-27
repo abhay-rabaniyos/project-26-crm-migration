@@ -987,12 +987,19 @@ export const createMappingVersion = (
   subject: string,
   projectId: string,
   setId: string,
+  expectedParentVersionId: string,
   dispositions: MappingDispositionInput[],
 ) =>
   scopedRequest<MappingVersion>(
     subject,
     `/api/v1/projects/${projectId}/mapping-sets/${setId}/versions`,
-    { method: 'POST', body: JSON.stringify({ dispositions }) },
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        expected_parent_version_id: expectedParentVersionId,
+        dispositions,
+      }),
+    },
   );
 
 export const getMaskedPreview = (

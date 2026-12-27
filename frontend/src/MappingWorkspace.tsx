@@ -249,6 +249,7 @@ function MappingWorkspace({ subject, projectId, canManage, projectActive }: Prop
         subject,
         projectId,
         selectedSet.id,
+        version.id,
         dispositions,
       );
       setNotice(
