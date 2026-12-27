@@ -1,0 +1,74 @@
+{
+  "phase": "P04",
+  "browser": "Chrome via playwright-core",
+  "viewport": "1440x1100",
+  "app_url": "http://127.0.0.1:54548",
+  "api_url": "http://127.0.0.1:54547",
+  "steps": [
+    {
+      "step": "mapping_studio_empty",
+      "status": "PASS",
+      "screenshot": "01_mapping_studio_empty.png"
+    },
+    {
+      "step": "analyst_candidates_and_coverage",
+      "status": "PASS",
+      "screenshot": "02_analyst_candidates_and_coverage.png"
+    },
+    {
+      "step": "analyst_evidence_drawer",
+      "status": "PASS",
+      "screenshot": "03_analyst_evidence_drawer.png"
+    },
+    {
+      "step": "analyst_version_2_saved",
+      "status": "PASS",
+      "screenshot": "04_analyst_version_2_saved.png"
+    },
+    {
+      "step": "mapping_validation_error",
+      "status": "PASS",
+      "screenshot": "05_mapping_validation_error.png"
+    },
+    {
+      "step": "reviewer_readonly_mapping",
+      "status": "PASS",
+      "screenshot": "06_reviewer_readonly_mapping.png"
+    }
+  ],
+  "api_ui_parity": {
+    "version_1": {
+      "artifact_sha256": "39ee30e905b5406e4b44d9032064cb03582566417de775aeab34e68fa220438c",
+      "rules_version": "p04-rules-v1",
+      "score_version": "p04-score-v1",
+      "required_covered": 5,
+      "required_fields": 7,
+      "review_required": 2,
+      "approval_inherited": false
+    },
+    "version_2": {
+      "artifact_sha256": "b8c61e1de110b09dfc5c0669dd4cfd1d1207f1830eb302b1e5334e05b2bf14e2",
+      "parent_version_id": "a0146355-6e70-4314-8935-89e50e6939dc",
+      "version": 2,
+      "required_covered": 7,
+      "required_fields": 7,
+      "approval_inherited": false,
+      "rendered_hash_matches_api": true
+    },
+    "reviewer_read_only": {
+      "generate_hidden": true,
+      "save_hidden": true,
+      "editable_controls_hidden": true,
+      "keyboard_evidence_drawer": true,
+      "selected_version_hash_matches_api": true,
+      "selected_version_coverage_7_of_7": true
+    }
+  },
+  "console_errors": [],
+  "expected_network_console_entries": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+  ],
+  "expected_network_note": "Includes the intentional IGNORE_WITH_REASON missing-reason 422 response and browser favicon 404; no JavaScript page errors occurred.",
+  "ui_walkthrough_passed": true
+}

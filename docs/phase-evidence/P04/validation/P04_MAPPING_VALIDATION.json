@@ -1,0 +1,219 @@
+{
+  "phase": "P04",
+  "run_id": "ed5cd832f4",
+  "app_database": "p26_p04_app_ed5cd832f4",
+  "golden_status": "PROVISIONAL_NOT_INDEPENDENT",
+  "checks": [
+    {
+      "name": "clean migration applied 0001-0007",
+      "passed": true,
+      "detail": "7 migrations applied on clean PostgreSQL database"
+    },
+    {
+      "name": "repeat migration skipped all files",
+      "passed": true,
+      "detail": "SKIPPED 0001-0007; exit 0"
+    },
+    {
+      "name": "schema after 0007 recorded (21 tables, mapping tables and triggers present)",
+      "passed": true,
+      "detail": {
+        "tables": 21,
+        "constraints": 202,
+        "triggers": 26
+      }
+    },
+    {
+      "name": "crm mapping version 1 generated with bindings",
+      "passed": true,
+      "detail": {
+        "version_id": "de4214ad-917a-4af5-8572-ddccb1afd854",
+        "artifact_sha256": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4",
+        "rules_version": "p04-rules-v1"
+      }
+    },
+    {
+      "name": "crm V04-01 candidate rules and explicit dispositions",
+      "passed": true,
+      "detail": {
+        "field_count": 7,
+        "auto": 5,
+        "review": 2,
+        "review_reasons": [
+          "TYPE_INCOMPATIBLE"
+        ]
+      }
+    },
+    {
+      "name": "crm V04-03 precision/recall/coverage with zero wrong auto-accept",
+      "passed": true,
+      "detail": {
+        "required_fields": 7,
+        "gold_pairs": 7,
+        "auto_accepted": 5,
+        "correct_auto_accepted": 5,
+        "wrong_auto_accepted": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "auto_coverage": 0.7142857142857143,
+        "review_required": 2,
+        "proposed_pairs": 7,
+        "correct_proposed": 7,
+        "wrong_auto_examples": [],
+        "threshold_disposition": "Zero wrong auto-accept on this provisional fixture. Coverage has no owner-approved target; provisional labels are NOT independent or frozen."
+      }
+    },
+    {
+      "name": "academic mapping version 1 generated with bindings",
+      "passed": true,
+      "detail": {
+        "version_id": "863db9cd-3526-472b-befa-458e34ebf445",
+        "artifact_sha256": "bb02af9fc98a66283dd5f6670041d718f13da6bdd58e37e17b1c225d974866fd",
+        "rules_version": "p04-rules-v1"
+      }
+    },
+    {
+      "name": "academic V04-01 candidate rules and explicit dispositions",
+      "passed": true,
+      "detail": {
+        "field_count": 6,
+        "auto": 5,
+        "review": 1,
+        "review_reasons": [
+          "TYPE_INCOMPATIBLE"
+        ]
+      }
+    },
+    {
+      "name": "academic V04-03 precision/recall/coverage with zero wrong auto-accept",
+      "passed": true,
+      "detail": {
+        "required_fields": 6,
+        "gold_pairs": 6,
+        "auto_accepted": 5,
+        "correct_auto_accepted": 5,
+        "wrong_auto_accepted": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "auto_coverage": 0.8333333333333334,
+        "review_required": 1,
+        "proposed_pairs": 6,
+        "correct_proposed": 6,
+        "wrong_auto_examples": [],
+        "threshold_disposition": "Zero wrong auto-accept on this provisional fixture. Coverage has no owner-approved target; provisional labels are NOT independent or frozen."
+      }
+    },
+    {
+      "name": "V04-02 rerun identical inputs yields identical artifact hash and fields",
+      "passed": true,
+      "detail": {
+        "artifact_sha256": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4"
+      }
+    },
+    {
+      "name": "V04-04 edit creates version 2 with no inherited approval",
+      "passed": true,
+      "detail": {
+        "v1_hash": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4",
+        "v2_hash": "1070b0fe661ca2d5d14d3409418e8b74a36ef2fefc97b2f823dc1d98e749340b",
+        "v2_required": 7
+      }
+    },
+    {
+      "name": "V04-04 prior version readback unchanged",
+      "passed": true,
+      "detail": {
+        "version": 1,
+        "sha": "bf79430fccc1bc15444f3be657c2afdf05ddfd01321bf50ae47eca0b8b2ca1b4"
+      }
+    },
+    {
+      "name": "reviewer cannot create mapping draft",
+      "passed": true,
+      "detail": 403
+    },
+    {
+      "name": "cross-tenant mapping version read denied",
+      "passed": true,
+      "detail": 404
+    },
+    {
+      "name": "missing explicit disposition rejected",
+      "passed": true,
+      "detail": {
+        "code": "MAPPING_DISPOSITION_MISSING",
+        "message": "Every destination field must have exactly one explicit disposition.",
+        "correlation_id": "e6cb6de6-cb29-4e05-8ef4-ed8db10f170e"
+      }
+    },
+    {
+      "name": "direct database update of mapping version rejected",
+      "passed": true,
+      "detail": "mapping_versions immutable trigger raised"
+    },
+    {
+      "name": "mapping audit metadata has no raw source values",
+      "passed": true,
+      "detail": {
+        "audit_mapping_events_present": true
+      }
+    },
+    {
+      "name": "project audit exposes mapping events without raw values",
+      "passed": true,
+      "detail": {
+        "events": 14
+      }
+    },
+    {
+      "name": "restart retains mapping versions and hashes",
+      "passed": true,
+      "detail": {
+        "version": 2,
+        "sha": "1070b0fe661ca2d5d14d3409418e8b74a36ef2fefc97b2f823dc1d98e749340b"
+      }
+    }
+  ],
+  "passed": true,
+  "schema_counts": {
+    "tables": 21,
+    "constraints": 202,
+    "triggers": 26
+  },
+  "golden_metrics": {
+    "crm": {
+      "required_fields": 7,
+      "gold_pairs": 7,
+      "auto_accepted": 5,
+      "correct_auto_accepted": 5,
+      "wrong_auto_accepted": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "auto_coverage": 0.7142857142857143,
+      "review_required": 2,
+      "proposed_pairs": 7,
+      "correct_proposed": 7,
+      "wrong_auto_examples": [],
+      "threshold_disposition": "Zero wrong auto-accept on this provisional fixture. Coverage has no owner-approved target; provisional labels are NOT independent or frozen."
+    },
+    "academic": {
+      "required_fields": 6,
+      "gold_pairs": 6,
+      "auto_accepted": 5,
+      "correct_auto_accepted": 5,
+      "wrong_auto_accepted": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "auto_coverage": 0.8333333333333334,
+      "review_required": 1,
+      "proposed_pairs": 6,
+      "correct_proposed": 6,
+      "wrong_auto_examples": [],
+      "threshold_disposition": "Zero wrong auto-accept on this provisional fixture. Coverage has no owner-approved target; provisional labels are NOT independent or frozen."
+    }
+  },
+  "mapping_counts": {
+    "sets": 3,
+    "versions": 4
+  }
+}
