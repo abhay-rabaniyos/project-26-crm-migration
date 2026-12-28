@@ -28,8 +28,10 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0007_p04_mapping",
         "0008_p05_semantic_approval",
         "0009_p05_approval_decision_consistency",
+        "0010_p06_identity_dependencies",
     ]
     assert [row["status"] for row in first] == [
+        "applied",
         "applied",
         "applied",
         "applied",
@@ -81,6 +83,12 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "semantic_suggestion_runs",
         "semantic_suggestions",
         "mapping_approvals",
+    } <= tables
+    assert {
+        "identity_registries",
+        "identity_entries",
+        "relationship_plans",
+        "identity_exceptions",
     } <= tables
     for constraint in (
         "projects_tenant_external_id_key",
@@ -144,10 +152,19 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "mapping_approvals_require_independent_reviewer",
         "semantic_runs_require_active_project",
         "mapping_approvals_require_active_project",
+        "identity_registries_immutable",
+        "identity_entries_immutable",
+        "relationship_plans_immutable",
+        "identity_exceptions_immutable",
+        "identity_registries_require_active_project",
+        "identity_entries_require_active_project",
+        "relationship_plans_require_active_project",
+        "identity_exceptions_require_active_project",
     } <= triggers
 
     second = apply_migrations(url)
     assert [row["status"] for row in second] == [
+        "skipped",
         "skipped",
         "skipped",
         "skipped",
@@ -187,7 +204,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 9
+    assert count == 10
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

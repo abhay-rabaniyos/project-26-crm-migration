@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { DemoScenario } from './api';
 import ConnectionWorkspace from './ConnectionWorkspace';
+import DependenciesWorkspace from './DependenciesWorkspace';
 import DiscoveryWorkspace from './DiscoveryWorkspace';
 import MappingWorkspace from './MappingWorkspace';
 import {
@@ -27,7 +28,7 @@ import {
   WorkflowRun,
 } from './projectApi';
 
-type Tab = 'overview' | 'connections' | 'discovery' | 'mapping' | 'analyses' | 'reviews' | 'audit';
+type Tab = 'overview' | 'connections' | 'discovery' | 'mapping' | 'dependencies' | 'analyses' | 'reviews' | 'audit';
 
 const DEV_IDENTITIES = [
   { subject: 'dev.analyst.alpha', label: 'Analyst · Alpha tenant' },
@@ -45,6 +46,7 @@ const TAB_LABELS: Record<Tab, string> = {
   connections: 'Connections',
   discovery: 'Discovery',
   mapping: 'Mapping',
+  dependencies: 'Dependencies',
   analyses: 'Analyses',
   reviews: 'Drafts & reviews',
   audit: 'Project audit',
@@ -217,7 +219,7 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
     me?.membership_role === 'REVIEWER' && grantRole === 'REVIEWER' && isActive;
   const canLifecycle = me?.membership_role === 'ADMIN' && grantRole === 'ADMIN';
   const tabs: Tab[] = hasAccess
-    ? ['overview', 'connections', 'discovery', 'mapping', 'analyses', 'reviews', 'audit']
+    ? ['overview', 'connections', 'discovery', 'mapping', 'dependencies', 'analyses', 'reviews', 'audit']
     : [];
 
   const refreshProject = () => setProjectRefreshToken((value) => value + 1);
@@ -1042,6 +1044,14 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                       projectId={selectedProject.id}
                       canManage={Boolean(canAnalyze)}
                       canReview={Boolean(canReview)}
+                      projectActive={isActive}
+                    />
+                  )}
+                  {tab === 'dependencies' && selectedProject && (
+                    <DependenciesWorkspace
+                      subject={subject}
+                      projectId={selectedProject.id}
+                      canManage={Boolean(canAnalyze)}
                       projectActive={isActive}
                     />
                   )}

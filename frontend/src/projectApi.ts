@@ -1136,6 +1136,287 @@ export const recordMappingApproval = (
     { method: 'POST', body: JSON.stringify(payload) },
   );
 
+export type IdentityKeyPart = {
+  source_column?: string;
+  target_column?: string;
+  column?: string;
+  type: string;
+  value?: string;
+};
+
+export type IdentityRegistryEntry = {
+  id: string;
+  registry_id: string;
+  source_connection_id: string;
+  source_snapshot_id: string;
+  source_object: string;
+  source_row_index: number;
+  namespace_key: string;
+  source_key_canonical: string | null;
+  source_key_sha256: string | null;
+  source_key_parts: IdentityKeyPart[];
+  alternate_keys: Array<Record<string, unknown>>;
+  target_entity: string;
+  target_key_canonical: string | null;
+  target_key_sha256: string | null;
+  target_key_parts: IdentityKeyPart[];
+  target_identity_key: string | null;
+  status: 'RESOLVED' | 'HELD';
+  exception_type: string | null;
+  exception_detail: Record<string, unknown>;
+  created_at: string;
+};
+
+export type IdentityRegistrySummary = {
+  rows: number;
+  resolved: number;
+  held: number;
+  repeated_key_count: number;
+  distinct_target_identities: number;
+  exception_counts: Record<string, number>;
+};
+
+export type IdentityRegistry = {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  source_connection_id: string;
+  source_snapshot_id: string;
+  source_schema_snapshot_id: string;
+  target_schema_snapshot_id: string;
+  source_object: string;
+  target_entity: string;
+  engine_version: string;
+  key_definition: Array<{ source_column: string; target_column: string; type: string }>;
+  alternate_keys: Array<Record<string, unknown>>;
+  artifact_sha256: string;
+  summary: IdentityRegistrySummary;
+  created_by_membership_id: string;
+  created_at: string;
+  no_automatic_merge: boolean;
+};
+
+export type IdentityRegistryDetail = IdentityRegistry & {
+  entries: IdentityRegistryEntry[];
+  artifact: Record<string, unknown>;
+};
+
+export type IdentityRegistryListResponse = {
+  items: IdentityRegistry[];
+  total: number;
+};
+
+export type RelationshipPlanEdge = {
+  edge_id: string;
+  constraint_name: string;
+  child_entity: string;
+  child_table: string;
+  child_columns: string[];
+  parent_entity: string;
+  parent_table: string;
+  parent_columns: string[];
+  status: string;
+  deferred: boolean;
+  provenance: {
+    evidence_source: string;
+    target_schema_snapshot_id: string;
+    target_schema_hash: string;
+    child_object: string;
+    constraint_name: string;
+    declared_columns: string[];
+    declared_ref_table: string;
+    declared_ref_columns: string[];
+  };
+};
+
+export type RelationshipPlanRelation = {
+  edge_id: string;
+  constraint_name: string;
+  child_entity: string;
+  child_row_index: number;
+  child_identity_key: string;
+  parent_entity: string;
+  parent_identity_key: string | null;
+  child_columns: string[];
+  parent_columns: string[];
+  reference_key_parts: IdentityKeyPart[];
+  reference_key_sha256: string | null;
+  status: string;
+  provenance: Record<string, unknown>;
+};
+
+export type RelationshipPlanException = {
+  exception_id: string;
+  exception_type: string;
+  blocking: boolean;
+  entity: string | null;
+  parent_entity: string | null;
+  source_object: string | null;
+  source_row_index: number | null;
+  reference_key_sha256: string | null;
+  detail: Record<string, unknown>;
+};
+
+export type RelationshipPlanArtifact = {
+  planner_version: string;
+  mapping_version_id: string;
+  mapping_artifact_sha256: string;
+  source_schema_snapshot_id: string;
+  target_schema_snapshot_id: string;
+  target_schema_hash: string;
+  cycle_strategy: string;
+  status: string;
+  ordered_entities: string[];
+  unordered_entities: string[];
+  edges: RelationshipPlanEdge[];
+  deferred_cycles: Array<{
+    entity: string;
+    edge_id: string;
+    constraint_name: string;
+    columns: string[];
+    strategy: string;
+    evidence: Record<string, unknown>;
+  }>;
+  blocked_cycles: Array<{
+    entities: string[];
+    edges: Array<Record<string, unknown>>;
+    reasons: string[];
+    strategy: string;
+  }>;
+  relations: RelationshipPlanRelation[];
+  exceptions: RelationshipPlanException[];
+  summary: RelationshipPlanSummary;
+  no_guessed_foreign_keys: boolean;
+  no_automatic_merge: boolean;
+};
+
+export type RelationshipPlanSummary = {
+  entity_count: number;
+  edge_count: number;
+  ordered_entity_count: number;
+  remaining_unordered_count: number;
+  relation_resolved_count: number;
+  optional_null_relation_count: number;
+  deferred_cycle_count: number;
+  blocked_cycle_count: number;
+  exception_count: number;
+  exception_counts: Record<string, number>;
+  orphan_count: number;
+};
+
+export type RelationshipPlan = {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  mapping_version_id: string;
+  source_schema_snapshot_id: string;
+  target_schema_snapshot_id: string;
+  planner_version: string;
+  cycle_strategy: string;
+  status: 'ORDERED_PLAN_READY' | 'BLOCKED_CYCLE' | 'BLOCKED_UNRESOLVED';
+  artifact_sha256: string;
+  summary: RelationshipPlanSummary;
+  created_by_membership_id: string;
+  created_at: string;
+  artifact: RelationshipPlanArtifact;
+  no_guessed_foreign_keys: boolean;
+  no_automatic_merge: boolean;
+};
+
+export type RelationshipPlanListResponse = {
+  items: RelationshipPlan[];
+  total: number;
+};
+
+export type IdentityException = {
+  id: string;
+  tenant_id: string;
+  project_id: string;
+  source_type: 'IDENTITY_REGISTRY' | 'RELATIONSHIP_PLAN';
+  source_id: string;
+  exception_type: string;
+  blocking: boolean;
+  entity: string | null;
+  parent_entity: string | null;
+  source_object: string | null;
+  source_row_index: number | null;
+  reference_key_sha256: string | null;
+  detail: Record<string, unknown>;
+  created_at: string;
+};
+
+export type IdentityExceptionListResponse = {
+  items: IdentityException[];
+  total: number;
+};
+
+export const listIdentityRegistries = (subject: string, projectId: string) =>
+  scopedRequest<IdentityRegistryListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/identity-registries`,
+  );
+
+export const getIdentityRegistry = (subject: string, projectId: string, registryId: string) =>
+  scopedRequest<IdentityRegistryDetail>(
+    subject,
+    `/api/v1/projects/${projectId}/identity-registries/${registryId}`,
+  );
+
+export const listRelationshipPlans = (subject: string, projectId: string) =>
+  scopedRequest<RelationshipPlanListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/relationship-plans`,
+  );
+
+export const getRelationshipPlan = (subject: string, projectId: string, planId: string) =>
+  scopedRequest<RelationshipPlan>(
+    subject,
+    `/api/v1/projects/${projectId}/relationship-plans/${planId}`,
+  );
+
+export const listIdentityExceptions = (subject: string, projectId: string) =>
+  scopedRequest<IdentityExceptionListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/identity-exceptions`,
+  );
+
+export const createIdentityRegistry = (
+  subject: string,
+  projectId: string,
+  payload: {
+    source_snapshot_id: string;
+    source_schema_snapshot_id: string;
+    source_object: string;
+    target_schema_snapshot_id: string;
+    target_entity: string;
+    key_definition: Array<{ source_column: string; target_column: string; type: string }>;
+    alternate_keys?: Array<{
+      name: string;
+      parts: Array<{ source_column: string; target_column: string; type: string }>;
+    }>;
+  },
+) =>
+  scopedRequest<IdentityRegistryDetail>(
+    subject,
+    `/api/v1/projects/${projectId}/identity-registries`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
+export const createRelationshipPlan = (
+  subject: string,
+  projectId: string,
+  payload: {
+    mapping_version_id: string;
+    identity_registry_ids: string[];
+    cycle_strategy?: string;
+  },
+) =>
+  scopedRequest<RelationshipPlan>(
+    subject,
+    `/api/v1/projects/${projectId}/relationship-plans`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
 export const getMaskedPreview = (
   subject: string,
   projectId: string,

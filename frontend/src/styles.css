@@ -530,6 +530,8 @@ footer { padding: 24px 0 0; color: #9aa59e; font-size: 9px; text-align: center; 
 .p01-item h3 { margin: 10px 0 0; font-size: 13px; color: #2b4435; line-height: 1.4; }
 .p01-meta-row { display: flex; flex-wrap: wrap; gap: 7px 15px; margin-top: 12px; color: #7a8a81; font-size: 9px; }
 .p01-meta-row strong { color: #405a4b; }
+.p01-ordered-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; padding-left: 22px; color: #3d5a49; font-size: 11px; }
+.p01-ordered-list li { padding: 4px 10px; border: 1px solid #cddfd2; border-radius: 999px; background: #f4faf6; }
 .p01-hash-line { display: grid; gap: 3px; margin-top: 11px; color: #85928a; font-size: 8px; }
 .p01-hash-line code { color: #3d5a49; font: 9px/1.4 Consolas, monospace; overflow-wrap: anywhere; }
 .p01-item > .p01-secondary-button { margin-top: 12px; }
