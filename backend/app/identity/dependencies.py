@@ -533,15 +533,11 @@ def build_relationship_plan_artifact(
             continue
         child_fields: list[dict[str, Any]] = []
         binding_error = False
-        skip_resolution = False
         deferred_edge = edge["status"] == "DEFERRED_VALIDATED_STRATEGY"
         for column in edge["child_columns"]:
             field = _mapping_field(child_obj, column)
             disposition = field.get("disposition") if isinstance(field, dict) else None
             if field is None or not (isinstance(field, dict) and field.get("source_field")):
-                if deferred_edge:
-                    skip_resolution = True
-                    break
                 binding_error = True
                 exceptions.append(
                     _exception(
@@ -560,9 +556,6 @@ def build_relationship_plan_artifact(
                 )
                 break
             if disposition not in COVERED_SOURCE_DISPOSITIONS:
-                if deferred_edge:
-                    skip_resolution = True
-                    break
                 binding_error = True
                 exceptions.append(
                     _exception(
@@ -582,8 +575,6 @@ def build_relationship_plan_artifact(
                 )
                 break
             child_fields.append(field)
-        if skip_resolution:
-            continue
         if binding_error:
             continue
 

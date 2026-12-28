@@ -1000,7 +1000,7 @@ def test_v06_03_self_and_circular_cycles_block_or_use_validated_strategy(
     )
     assert deferred.status_code == 201, deferred.text
     deferred_body = deferred.json()
-    assert deferred_body["status"] == "ORDERED_PLAN_READY"
+    assert deferred_body["status"] == "BLOCKED_UNRESOLVED"
     assert deferred_body["artifact"]["ordered_entities"] == [
         "organizations",
         "people",
