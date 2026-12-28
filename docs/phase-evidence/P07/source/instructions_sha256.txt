@@ -1,0 +1,10 @@
+# P07 governing supplied-document checksums (computed from local supplied copies)
+2bbcf0ca43c9b8779acabc9f48ffe565178daa03d81cf3538c8bb6539583481c *P001/Project_26_EDMTIP_Set02_Feeder_Documents_v1.0.1/Project_26_EDMTIP_Set02_Feeder_Documents_v1.0.1/Phase_Feeders/P07_Feeder.md
+86e8fe45922b45e337c4c0f78622c8132410576bbc4ebfbe28232253b046d3f5 *P001/Project_26_EDMTIP_Set04_Execution_Validation_v1.0.1/Project_26_EDMTIP_Set04_Execution_Validation_v1.0.1/Phase_Validation/P07_Validation.md
+7f3b105d996cfd24c99dda37c6619bc03bad16b7e7cdb538d731906788eef133 *P001/Project_26_EDMTIP_Set03_Engineering_Guardrails_v1.0.1/Project_26_EDMTIP_Set03_Engineering_Guardrails_v1.0.1/01_Invariants_and_Safety.md
+969fd7dafa70ff894e2516e4979243f18d5542023bb2673d0259ab5c639d1e6d *P001/Project_26_EDMTIP_Set03_Engineering_Guardrails_v1.0.1/Project_26_EDMTIP_Set03_Engineering_Guardrails_v1.0.1/03_Security_Data_and_Operations.md
+# Approved instructions repository revision SHA, discussion link and decision IDs: NOT_PROVIDED by the owner; no value is invented.
+# Starting baseline accepted P06 tested implementation commit: e08266e1af1f951b8aa92ef76af238b157d0624a
+# Preserved accepted P06 tested implementation commit: e08266e1af1f951b8aa92ef76af238b157d0624a
+# P07 tested commit: c438a41325f82f90b45be092614197639c486d55
+```
