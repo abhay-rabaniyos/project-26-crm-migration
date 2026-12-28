@@ -176,6 +176,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "skipped",
         "skipped",
         "skipped",
+        "skipped",
     ]
 
 
