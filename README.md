@@ -60,7 +60,7 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 
 | Area | Implementation |
 | --- | --- |
-| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0004` and a SHA-256 checksum ledger. |
+| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0008` and a SHA-256 checksum ledger. |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 and the accepted LangGraph advisory workflow. |
 | Frontend | React, TypeScript and Vite. Includes the P01 project workspace and the separate legacy AA008 demo view. |
 | Identity | Development-only synthetic identity header `X-Synthetic-User-Subject`. Production authentication is not implemented. |
@@ -71,6 +71,8 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 | Persistent evidence | `workflow_runs`, `mapping_drafts`, `approvals` and `audit_events` are stored in PostgreSQL. |
 | Audit | Project-scoped append-only PostgreSQL audit history. Secret values are redacted. Legacy global audit stays separate. |
 | P01 workspace | Project list and selection, scoped summary, role-aware navigation, analysis and draft actions, reviewer decisions, lifecycle actions, project creation, audit history and explicit denied states. |
+| P05 semantic assistance | Opt-in bounded adapter sends minimized schema metadata only. Suggestions are advisory and stored separately from mapping versions. Provider disabled by default. |
+| P05 mapping approval | Immutable maker-checker approval bound to the exact mapping version, artifact digest, schema snapshots and policy versions. New versions, schema drift or policy changes make approval stale. |
 
 ### Database schema summary
 
@@ -254,6 +256,26 @@ Evidence logs, screenshots, validation CSV files, restart JSON, UI walkthrough J
 | V01-03 lifecycle, persistence and workspace | PASS | Create/archive/reopen, required reasons, concurrency, archived-work denial, actual API process restart, project summary/audit and role-based workspace validated. |
 | V01-04 AA008 intelligence preservation | PASS | All 9 P00 baseline scenarios reconciled (3 seeded scenarios plus 6 sample fixtures), legacy compatibility preserved, scoped persistent evidence validated. |
 
+## P05 semantic assistance and mapping approval
+
+Migration `0008_p05_semantic_approval.sql` adds append-only
+`semantic_suggestion_runs`, `semantic_suggestions` and `mapping_approvals`.
+The provider is disabled by default and only the controlled synthetic provider is
+authorized. A reviewer different from the author approves or returns the exact
+mapping version; required unresolved items block approval. Approval grants no
+execution or destination write.
+
+| Validation | Status | Summary |
+| --- | --- | --- |
+| V05-01 bounded semantic proposals | PASS | Malformed, hallucinated ID, disallowed transform and injection metadata rejected; timeout and quota fall back to deterministic unresolved state. |
+| V05-02 human mapping approval | PASS | Independent reviewer decision, unresolved blocking, return and duplicate handling, database self-approval guard. |
+| V05-03 approval binding and drift | PASS | Supersession by new version, stale digest and policy mismatch, append-only approvals, single gate for server and future worker. |
+| V05-04 privacy and observability | PASS | Disabled-by-default opt-in provider, metadata allowlist, bounded timeout, trace hashes without prompts or customer values. |
+
+P05 evidence: `docs/phase-evidence/P05/P05_COMPLETION_REPORT.md` and
+`docs/phase-evidence/P05/validation/P05_VALIDATION_RESULTS.csv`. Open owner
+questions: `docs/Customer_Validation_Queue/P05_Business_Questions.md`.
+
 ## Known limitations and deferred work
 
 - Production authentication, session management and identity provider are not implemented. `CQ-P01-01` remains open.
@@ -262,6 +284,9 @@ Evidence logs, screenshots, validation CSV files, restart JSON, UI walkthrough J
 - No export endpoint exists in P01. Export is tracked as inherited gap `IG-06` for P08.
 - No live CRM connectors and no migration execution.
 - Live controlled LLM provider calls are not required; deterministic fallback is validated. No production provider authorization is claimed.
+- P05 external AI providers stay disabled. A live provider needs owner authorization and privacy approval (GAP-P05-01, CQ-P05-01/CQ-P05-02).
+- P05 has no worker process. The shared approval gate is tested directly for a future worker entry; runtime worker validation is NOT_RUN (GAP-P05-02).
+- An adopted semantic suggestion is not pre-filled into a mapping version; the author re-edits dispositions explicitly (GAP-P05-03).
 - Full independent Repomix content reproduction remains for reviewer verification.
 - Dependency ranges inherited from AA008 remain; only `psycopg[binary]==3.3.11` is exactly pinned. Inherited dependency guardrails remain in the gap register.
 - The role workspace is a minimum P01 functional shell, not a full application redesign.

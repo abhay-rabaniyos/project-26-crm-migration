@@ -1002,6 +1002,140 @@ export const createMappingVersion = (
     },
   );
 
+export type SemanticSuggestion = {
+  id: string;
+  run_id: string;
+  mapping_version_id: string;
+  target_field: string;
+  source_field: string;
+  transform: string | null;
+  reason: string;
+  status: 'PROPOSED' | 'ADOPTED' | 'REJECTED' | 'RETURNED';
+  decided_by_membership_id: string | null;
+  decided_by_user_id: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  created_at: string;
+  advisory_only: boolean;
+};
+
+export type SemanticRun = {
+  id: string;
+  mapping_version_id: string;
+  artifact_sha256: string;
+  provider: string;
+  model: string;
+  status: string;
+  validation_status: string;
+  fallback_used: boolean;
+  duration_ms: number;
+  prompt_sha256: string;
+  response_sha256: string | null;
+  policy_version: string;
+  provider_version: string;
+  suggestion_count: number;
+  rejected_count: number;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  advisory_only: boolean;
+  suggestions: SemanticSuggestion[];
+};
+
+export type SemanticRunListResponse = {
+  mapping_version_id: string;
+  items: SemanticRun[];
+  total: number;
+};
+
+export type MappingApproval = {
+  id: string;
+  mapping_set_id: string;
+  mapping_version_id: string;
+  mapping_version: number;
+  decision: 'APPROVED' | 'RETURNED';
+  reason: string;
+  artifact_sha256: string;
+  source_schema_hash: string;
+  target_schema_hash: string;
+  rules_version: string;
+  engine_version: string;
+  score_version: string;
+  policy_version: string;
+  author_user_id: string;
+  reviewer_user_id: string;
+  created_at: string;
+  valid: boolean;
+  stale_reasons: string[];
+};
+
+export type ApprovalState = {
+  mapping_version_id: string;
+  mapping_set_id: string;
+  version: number;
+  artifact_sha256: string;
+  is_latest_version: boolean;
+  approval_status: 'NOT_APPROVED' | 'APPROVED_VALID' | 'APPROVED_STALE';
+  valid_approval_id: string | null;
+  stale_reasons: string[];
+  current_approval: MappingApproval | null;
+  history: MappingApproval[];
+  unresolved_required_fields: string[];
+  can_approve: boolean;
+  policy_version: string;
+  note: string;
+};
+
+export const listSemanticRuns = (subject: string, projectId: string, versionId: string) =>
+  scopedRequest<SemanticRunListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-versions/${versionId}/semantic-suggestions`,
+  );
+
+export const requestSemanticSuggestions = (
+  subject: string,
+  projectId: string,
+  versionId: string,
+) =>
+  scopedRequest<SemanticRun>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-versions/${versionId}/semantic-suggestions`,
+    { method: 'POST', body: JSON.stringify({}) },
+  );
+
+export const decideSemanticSuggestion = (
+  subject: string,
+  projectId: string,
+  suggestionId: string,
+  payload: { decision: 'ADOPTED' | 'REJECTED' | 'RETURNED'; reason: string },
+) =>
+  scopedRequest<SemanticSuggestion>(
+    subject,
+    `/api/v1/projects/${projectId}/semantic-suggestions/${suggestionId}/decision`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
+export const getApprovalState = (subject: string, projectId: string, versionId: string) =>
+  scopedRequest<ApprovalState>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-versions/${versionId}/approval`,
+  );
+
+export const recordMappingApproval = (
+  subject: string,
+  projectId: string,
+  versionId: string,
+  payload: {
+    decision: 'APPROVED' | 'RETURNED';
+    reason: string;
+    expected_artifact_sha256: string;
+  },
+) =>
+  scopedRequest<ApprovalState>(
+    subject,
+    `/api/v1/projects/${projectId}/mapping-versions/${versionId}/approvals`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+
 export const getMaskedPreview = (
   subject: string,
   projectId: string,

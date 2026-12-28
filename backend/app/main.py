@@ -11,6 +11,7 @@ from app.routes.discovery_routes import router as discovery_router
 from app.routes.mapping_routes import router as mapping_router
 from app.routes.migration_routes import router
 from app.routes.project_routes import router as project_router
+from app.routes.review_routes import router as review_router
 from app.routes.workspace_routes import router as workspace_router
 
 app = FastAPI(
@@ -68,3 +69,4 @@ app.include_router(workspace_router)
 app.include_router(connection_router)
 app.include_router(discovery_router)
 app.include_router(mapping_router)
+app.include_router(review_router)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import MappingReviewPanel from './MappingReviewPanel';
 import {
   ApiRequestError,
   MappingDisposition,
@@ -18,6 +19,7 @@ type Props = {
   subject: string;
   projectId: string;
   canManage: boolean;
+  canReview: boolean;
   projectActive: boolean;
 };
 
@@ -87,7 +89,7 @@ function rowsFromVersion(version: MappingVersion): Record<string, EditRow> {
   return rows;
 }
 
-function MappingWorkspace({ subject, projectId, canManage, projectActive }: Props) {
+function MappingWorkspace({ subject, projectId, canManage, canReview, projectActive }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -842,6 +844,15 @@ function MappingWorkspace({ subject, projectId, canManage, projectActive }: Prop
                   </div>
                 )}
               </section>
+
+              <MappingReviewPanel
+                subject={subject}
+                projectId={projectId}
+                versionId={version.id}
+                canManage={canManage}
+                canReview={canReview}
+                projectActive={projectActive}
+              />
             </>
           )}
         </>

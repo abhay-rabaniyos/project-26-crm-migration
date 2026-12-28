@@ -26,9 +26,17 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0005_connector_snapshots",
         "0006_p03_discovery_profiling",
         "0007_p04_mapping",
+        "0008_p05_semantic_approval",
     ]
     assert [row["status"] for row in first] == [
-        "applied", "applied", "applied", "applied", "applied", "applied", "applied"
+        "applied",
+        "applied",
+        "applied",
+        "applied",
+        "applied",
+        "applied",
+        "applied",
+        "applied",
     ]
     assert all(row["checksum"] for row in first)
 
@@ -67,6 +75,11 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "acquisition_jobs",
     } <= tables
     assert {"mapping_sets", "mapping_versions"} <= tables
+    assert {
+        "semantic_suggestion_runs",
+        "semantic_suggestions",
+        "mapping_approvals",
+    } <= tables
     for constraint in (
         "projects_tenant_external_id_key",
         "projects_tenant_id_id_key",
@@ -123,10 +136,17 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "mapping_versions_immutable",
         "mapping_sets_require_active_project",
         "mapping_versions_require_active_project",
+        "semantic_suggestion_runs_append_only",
+        "mapping_approvals_append_only",
+        "semantic_suggestions_decide_once",
+        "mapping_approvals_require_independent_reviewer",
+        "semantic_runs_require_active_project",
+        "mapping_approvals_require_active_project",
     } <= triggers
 
     second = apply_migrations(url)
     assert [row["status"] for row in second] == [
+        "skipped",
         "skipped",
         "skipped",
         "skipped",
@@ -154,7 +174,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 7
+    assert count == 8
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

@@ -1041,6 +1041,7 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                       subject={subject}
                       projectId={selectedProject.id}
                       canManage={Boolean(canAnalyze)}
+                      canReview={Boolean(canReview)}
                       projectActive={isActive}
                     />
                   )}
