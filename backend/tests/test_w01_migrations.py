@@ -42,6 +42,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "applied",
         "applied",
         "applied",
+        "applied",
     ]
     assert all(row["checksum"] for row in first)
 
