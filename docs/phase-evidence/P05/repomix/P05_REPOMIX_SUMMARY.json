@@ -228,6 +228,10 @@
     "docs/phase-evidence/P04/validation/P04_VALIDATION_RESULTS.csv",
     "docs/phase-evidence/P05/P05_COMPLETION_REPORT.md",
     "docs/phase-evidence/P05/P05_FINAL_SUBMISSION.md",
+    "docs/phase-evidence/P05/repomix/P05_REPOMIX_MANIFEST.csv",
+    "docs/phase-evidence/P05/repomix/P05_REPOMIX_SUMMARY.json",
+    "docs/phase-evidence/P05/repomix/repomix-output.xml",
+    "docs/phase-evidence/P05/scripts/generate_repomix_manifest.py",
     "docs/phase-evidence/P05/scripts/p05_ui_seed.py",
     "docs/phase-evidence/P05/ui/01_analyst_v3_proposal.png",
     "docs/phase-evidence/P05/ui/02_reviewer_v2_stale_approval.png",
@@ -249,17 +253,17 @@
     "ui_test_samples/**"
   ],
   "path_missing_from_included_repo_entries": [],
-  "repomix_bytes": 1221599,
+  "repomix_bytes": 1244657,
   "repomix_file": "docs/phase-evidence/P05/repomix/repomix-output.xml",
-  "repomix_included_files": 122,
+  "repomix_included_files": 123,
   "repomix_paths_not_in_commit": [],
-  "repomix_sha256": "4aa204f42c19cc13811dccc8d73da1b84fb6f364a9369b6516f7ba0af59caf33",
+  "repomix_sha256": "52ce3d94079d2f8aa8f5e63b78b5ec7e0f61a224af08f10c291a9bd40424aaf6",
   "security_excluded_files": [
     ".env.example",
     "backend/fixtures/p02/synthetic_accounts_p02.xlsx",
     "frontend/package-lock.json",
     "project_guide/CRM_Migration_Mapping_Intelligence_Guide.pdf"
   ],
-  "tested_commit": "96b1305c7c7370e8423020dcb98cccd11b60084b",
-  "tracked_files_at_commit": 346
+  "tested_commit": "075e8363e8c8cc4ae5fad97c309a46a4427a857f",
+  "tracked_files_at_commit": 351
 }

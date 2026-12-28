@@ -60,7 +60,7 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 
 | Area | Implementation |
 | --- | --- |
-| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0008` and a SHA-256 checksum ledger. |
+| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0009` and a SHA-256 checksum ledger. |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 and the accepted LangGraph advisory workflow. |
 | Frontend | React, TypeScript and Vite. Includes the P01 project workspace and the separate legacy AA008 demo view. |
 | Identity | Development-only synthetic identity header `X-Synthetic-User-Subject`. Production authentication is not implemented. |
@@ -268,8 +268,8 @@ execution or destination write.
 | Validation | Status | Summary |
 | --- | --- | --- |
 | V05-01 bounded semantic proposals | PASS | Malformed, hallucinated ID, disallowed transform and injection metadata rejected; timeout and quota fall back to deterministic unresolved state. |
-| V05-02 human mapping approval | PASS | Independent reviewer decision, unresolved blocking, return and duplicate handling, database self-approval guard. |
-| V05-03 approval binding and drift | PASS | Supersession by new version, stale digest and policy mismatch, append-only approvals, single gate for server and future worker. |
+| V05-02 human mapping approval | PASS | Independent reviewer decision, unresolved blocking, return and duplicate handling, database self-approval guard; one terminal decision per version and stale-schema rejection (RF-P05-01/RF-P05-02 correction). |
+| V05-03 approval binding and drift | PARTIAL | Server entry passes: supersession by new version, stale digest, stale schema or drift rejection at creation, policy mismatch, append-only approvals, single gate. Worker entry NOT_RUN because no worker process exists. |
 | V05-04 privacy and observability | PASS | Disabled-by-default opt-in provider, metadata allowlist, bounded timeout, trace hashes without prompts or customer values. |
 
 P05 evidence: `docs/phase-evidence/P05/P05_COMPLETION_REPORT.md` and
@@ -287,6 +287,8 @@ questions: `docs/Customer_Validation_Queue/P05_Business_Questions.md`.
 - P05 external AI providers stay disabled. A live provider needs owner authorization and privacy approval (GAP-P05-01, CQ-P05-01/CQ-P05-02).
 - P05 has no worker process. The shared approval gate is tested directly for a future worker entry; runtime worker validation is NOT_RUN (GAP-P05-02).
 - An adopted semantic suggestion is not pre-filled into a mapping version; the author re-edits dispositions explicitly (GAP-P05-03).
+- Database-level approval identity binding hardening is registered for security qualification (GAP-P05-04).
+- Keyboard, error-state, API/UI parity and UI reference evidence are registered for the planned UI/UX qualification activity (GAP-P05-05).
 - Full independent Repomix content reproduction remains for reviewer verification.
 - Dependency ranges inherited from AA008 remain; only `psycopg[binary]==3.3.11` is exactly pinned. Inherited dependency guardrails remain in the gap register.
 - The role workspace is a minimum P01 functional shell, not a full application redesign.

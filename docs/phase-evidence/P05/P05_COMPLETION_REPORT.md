@@ -7,7 +7,8 @@ claim reviewer acceptance and does not authorize P06.
 | --- | --- |
 | Accepted P05 starting baseline | `74dbee3` (P04 final documentation revision) |
 | Accepted P04 tested implementation revision | `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
-| P05 tested commit | `96b1305c7c7370e8423020dcb98cccd11b60084b` |
+| P05 original tested commit | `96b1305c7c7370e8423020dcb98cccd11b60084b` |
+| P05 bounded correction tested commit | `075e8363e8c8cc4ae5fad97c309a46a4427a857f` |
 | Source repository | https://github.com/abhay-rabaniyos/project-26-crm-migration |
 | Evidence repository | https://github.com/abhay-rabaniyos/project-26-review-evidence (restoration pending, nonblocking) |
 | P05 discussion | not supplied by the owner; no URL is invented |
@@ -23,6 +24,12 @@ claim reviewer acceptance and does not authorize P06.
   score and policy versions.
 - Approval invalidation by a newer version, schema or policy mismatch, or schema
   drift. One shared gate function serves the server entry and any future worker.
+- RF-P05-01 correction: approval or return creation rejects an already-stale
+  or drifted schema snapshot. Eligibility is revalidated inside the approval
+  transaction under the P04 mapping-set and latest-version locks.
+- RF-P05-02 correction: one terminal decision per immutable mapping version.
+  A RETURNED decision after APPROVED is rejected, further revisions need a new
+  version, and migration `0009` enforces one decision per version.
 - Provider trace records provider, model, status, validation result, fallback,
   duration and prompt/response hashes. No prompt text, secrets or row values are
   stored.
@@ -36,7 +43,7 @@ claim reviewer acceptance and does not authorize P06.
 | Semantic adapter | `backend/app/ai/semantic.py`, `backend/app/ai/__init__.py` |
 | Approval and review service | `backend/app/services/review.py` |
 | API routes | `backend/app/routes/review_routes.py`, `backend/app/main.py` |
-| Migration | `backend/app/db/migrations/0008_p05_semantic_approval.sql` |
+| Migrations | `backend/app/db/migrations/0008_p05_semantic_approval.sql`, `backend/app/db/migrations/0009_p05_approval_decision_consistency.sql` |
 | Tests | `backend/tests/test_p05_review.py`, `backend/tests/test_w01_migrations.py` |
 | Frontend | `frontend/src/MappingReviewPanel.tsx`, `frontend/src/MappingWorkspace.tsx`, `frontend/src/ProjectWorkspace.tsx`, `frontend/src/projectApi.ts` |
 | Evidence | `docs/phase-evidence/P05/`, `docs/Customer_Validation_Queue/P05_Business_Questions.md`, `docs/gap-analysis/GAP_REGISTER.csv`, `README.md` |
@@ -46,8 +53,8 @@ claim reviewer acceptance and does not authorize P06.
 | Requirement | Validation | Result | Evidence |
 | --- | --- | --- | --- |
 | R05-01 bounded semantic proposals | V05-01 | PASS | `test_v05_01_*` in `backend/tests/test_p05_review.py` |
-| R05-02 human mapping approval | V05-02 | PASS | `test_v05_02_blocked_unresolved_self_approval_and_return` |
-| R05-03 approval binding and drift | V05-03 | PASS | `test_v05_03_approval_binding_supersession_and_gate` |
+| R05-02 human mapping approval | V05-02 | PASS (RF-P05-02 corrected; review pending) | `test_v05_02_blocked_unresolved_self_approval_and_return`, `test_rf_p05_02_decision_transitions_are_consistent` |
+| R05-03 approval binding and drift | V05-03 | PARTIAL: server entry PASS, worker entry NOT_RUN | `test_v05_03_approval_binding_supersession_and_gate`, `test_rf_p05_01_rejects_already_stale_schema_at_approval`, `test_rf_p05_01_concurrent_edit_during_approval_conflicts` |
 | R05-04 privacy and provider observability | V05-04 | PASS | `test_v05_04_provider_policy_trace_and_no_raw_values` |
 
 ## Commands and recorded results
@@ -67,8 +74,16 @@ Result: 18 passed, 1 nonblocking Starlette/AnyIO deprecation warning. Exit 0.
 P01_TEST_DATABASE_URL="$DATABASE_URL" ../.venv/Scripts/python.exe -m pytest -q
 ```
 
-Result: 133 passed, 1 nonblocking Starlette/AnyIO deprecation warning. Exit 0.
-The migration inventory test was updated for migration `0008`.
+Result: 136 passed, 1 nonblocking Starlette/AnyIO deprecation warning. Exit 0.
+The migration inventory test was updated for migrations `0008` and `0009`.
+
+```bash
+../.venv/Scripts/python.exe -m app.db.migrate
+```
+
+Result on the existing local PostgreSQL database: `0001` to `0008` skipped,
+`0009_p05_approval_decision_consistency` applied. Exit 0. Clean-database
+migration and repeat migration are covered by `tests/test_w01_migrations.py`.
 
 ```bash
 cd frontend && npm run build
@@ -95,6 +110,14 @@ Result: TypeScript `tsc` and Vite 8.4.1 production build succeeded. Exit 0.
   fields → 422 `APPROVAL_BLOCKED_UNRESOLVED`.
 - New version supersedes prior approval; wrong policy version invalidates
   approval; direct UPDATE/DELETE of approvals rejected by database trigger.
+- Already-stale or drifted schema snapshot rejects approval and return creation
+  with 409 `APPROVAL_SCHEMA_DRIFT`; no approval row is created; audit records
+  `MAPPING_APPROVAL_BLOCKED`.
+- A concurrent edit holding the mapping-set lock supersedes the approval
+  attempt with 409 `APPROVAL_VERSION_SUPERSEDED`; no approval row is created.
+- RETURNED after APPROVED returns 409 `APPROVAL_ALREADY_DECIDED`; repeated
+  APPROVED returns 409 `APPROVAL_EXISTS`; a second decision row for the same
+  version is rejected by the database unique index.
 - Cross-tenant direct-ID reads and writes denied.
 - Semantic suggestions and approvals leave the mapping version, coverage and
   schema snapshots unchanged; no connector or destination write exists.
@@ -124,6 +147,11 @@ development messages.
 - Independent golden labels remain out of scope (GAP-P04-04 retained).
 - Provider trace retention is internal; no customer retention policy exists
   (see P05 customer questions).
-- Sanitized Repomix: 122 of 346 tracked files, 1,221,599 bytes,
-  SHA-256 `4aa204f42c19cc13811dccc8d73da1b84fb6f364a9369b6516f7ba0af59caf33`.
+- Sanitized Repomix for corrected tested commit `075e8363e8c8cc4ae5fad97c309a46a4427a857f`:
+  123 of 351 tracked files, 1,244,657 bytes, SHA-256
+  `52ce3d94079d2f8aa8f5e63b78b5ec7e0f61a224af08f10c291a9bd40424aaf6`.
   Independent reviewer verification remains NOT_VERIFIED.
+- Keyboard, error-state, API/UI parity and UI reference evidence are NOT_DONE
+  and registered for the planned UI/UX qualification activity as GAP-P05-05.
+- Database-level approval identity binding hardening is registered for security
+  qualification as GAP-P05-04.
