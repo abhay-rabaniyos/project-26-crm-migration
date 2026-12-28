@@ -21,12 +21,14 @@ from app.identity.keys import (
 
 PLANNER_VERSION = "p06-relationships-v1"
 CYCLE_STRATEGIES = ("REJECT", "DEFER_NULLABLE_SELF_REFERENCE")
-COVERED_SOURCE_DISPOSITIONS = ("AUTO_DIRECT", "TRANSFORM", "LOOKUP")
+COVERED_SOURCE_DISPOSITIONS = ("AUTO_DIRECT",)
+UNSUPPORTED_RELATIONSHIP_SEMANTICS = ("TRANSFORM", "LOOKUP", "REVIEW_REQUIRED", "UNMAPPED", "DEFAULT", "IGNORE_WITH_REASON")
 
 CYCLE_UNSUPPORTED = "CYCLE_UNSUPPORTED"
 ORPHAN_REFERENCE = "ORPHAN_REFERENCE"
 INVALID_REFERENCE_KEY = "INVALID_REFERENCE_KEY"
 UNRESOLVED_RELATIONSHIP = "UNRESOLVED_RELATIONSHIP"
+UNSUPPORTED_RELATIONSHIP_SEMANTIC = "UNSUPPORTED_RELATIONSHIP_SEMANTIC"
 UNRESOLVED_RELATIONSHIP_TARGET = "UNRESOLVED_RELATIONSHIP_TARGET"
 UNRESOLVED_RELATIONSHIP_DECLARATION = "UNRESOLVED_RELATIONSHIP_DECLARATION"
 DUPLICATE_RELATIONSHIP_DECLARATION = "DUPLICATE_RELATIONSHIP_DECLARATION"
@@ -521,7 +523,7 @@ def build_relationship_plan_artifact(
     objects_by_name = {str(obj.get("name") or ""): obj for obj in target_objects}
 
     for edge in edges:
-        if edge["deferred"] or edge["status"] != "DECLARED":
+        if edge["status"] not in ("DECLARED", "DEFERRED_VALIDATED_STRATEGY"):
             continue
         child_entity = edge["child_entity"]
         parent_entity = edge["parent_entity"]
@@ -531,13 +533,15 @@ def build_relationship_plan_artifact(
             continue
         child_fields: list[dict[str, Any]] = []
         binding_error = False
+        skip_resolution = False
+        deferred_edge = edge["status"] == "DEFERRED_VALIDATED_STRATEGY"
         for column in edge["child_columns"]:
             field = _mapping_field(child_obj, column)
-            if (
-                field is None
-                or field.get("disposition") not in COVERED_SOURCE_DISPOSITIONS
-                or not field.get("source_field")
-            ):
+            disposition = field.get("disposition") if isinstance(field, dict) else None
+            if field is None or not (isinstance(field, dict) and field.get("source_field")):
+                if deferred_edge:
+                    skip_resolution = True
+                    break
                 binding_error = True
                 exceptions.append(
                     _exception(
@@ -549,12 +553,37 @@ def build_relationship_plan_artifact(
                             "edge_id": edge["edge_id"],
                             "constraint_name": edge["constraint_name"],
                             "target_column": column,
+                            "disposition": disposition,
                             "reason": "NO_SOURCE_MAPPING_BINDING",
                         },
                     )
                 )
                 break
+            if disposition not in COVERED_SOURCE_DISPOSITIONS:
+                if deferred_edge:
+                    skip_resolution = True
+                    break
+                binding_error = True
+                exceptions.append(
+                    _exception(
+                        UNSUPPORTED_RELATIONSHIP_SEMANTIC,
+                        entity=child_entity,
+                        parent_entity=parent_entity,
+                        source_object=child_entity,
+                        detail={
+                            "edge_id": edge["edge_id"],
+                            "constraint_name": edge["constraint_name"],
+                            "target_column": column,
+                            "disposition": disposition,
+                            "reason": "RELATIONSHIP_SEMANTIC_NOT_EVALUATED_BY_P06",
+                            "supported_dispositions": list(COVERED_SOURCE_DISPOSITIONS),
+                        },
+                    )
+                )
+                break
             child_fields.append(field)
+        if skip_resolution:
+            continue
         if binding_error:
             continue
 
@@ -686,9 +715,8 @@ def build_relationship_plan_artifact(
                 )
                 continue
             reference_parts: list[dict[str, str]] = []
-            reference_error: str | None = None
-            failed_column: str | None = None
             source_columns: list[str] = []
+            component_results: list[tuple[int, str, str, str, str | None, str | None]] = []
             for position, child_column in enumerate(edge["child_columns"]):
                 field = child_fields[position]
                 source_field = str(field["source_field"])
@@ -697,22 +725,46 @@ def build_relationship_plan_artifact(
                 parent_column = edge["parent_columns"][position]
                 key_type = ordered_key_definitions[position]["type"]
                 canonical, error = canonicalize_value(row.get(source_column), key_type)
-                if error is not None:
-                    reference_error = error
-                    failed_column = source_column
-                    break
-                reference_parts.append(
-                    {
-                        "column": parent_column,
-                        "type": key_type,
-                        "value": str(canonical),
-                    }
+                component_results.append(
+                    (position, source_column, parent_column, key_type, canonical, error)
                 )
-            if reference_error is not None:
-                target_column = edge["child_columns"][0]
-                target_info = _column_info(child_obj, target_column)
-                nullable = bool(target_info.get("nullable") is True) if target_info else False
-                if reference_error == "MISSING_KEY_PART" and nullable:
+            missing_components = [
+                item for item in component_results if item[5] == "MISSING_KEY_PART"
+            ]
+            invalid_components = [
+                item for item in component_results if item[5] not in (None, "MISSING_KEY_PART")
+            ]
+            if invalid_components:
+                failed = invalid_components[0]
+                exceptions.append(
+                    _exception(
+                        INVALID_REFERENCE_KEY,
+                        entity=child_entity,
+                        parent_entity=parent_entity,
+                        source_object=str(child_registry.get("source_object")),
+                        source_row_index=row_index,
+                        reference_key_sha256=None,
+                        detail={
+                            "edge_id": edge["edge_id"],
+                            "constraint_name": edge["constraint_name"],
+                            "failed_source_column": failed[1],
+                            "reason": failed[5],
+                            "child_identity_key": entry["target_identity_key"],
+                            "child_columns": edge["child_columns"],
+                            "parent_columns": edge["parent_columns"],
+                            "missing_components": [item[1] for item in missing_components],
+                            "invalid_components": [item[1] for item in invalid_components],
+                        },
+                    )
+                )
+                continue
+            if missing_components:
+                all_components_missing = len(missing_components) == len(component_results)
+                all_target_columns_nullable = all(
+                    bool((_column_info(child_obj, column) or {}).get("nullable") is True)
+                    for column in edge["child_columns"]
+                )
+                if all_components_missing and all_target_columns_nullable:
                     optional_null_count += 1
                     relations.append(
                         {
@@ -734,7 +786,7 @@ def build_relationship_plan_artifact(
                     continue
                 exceptions.append(
                     _exception(
-                        ORPHAN_REFERENCE if reference_error == "MISSING_KEY_PART" else INVALID_REFERENCE_KEY,
+                        ORPHAN_REFERENCE,
                         entity=child_entity,
                         parent_entity=parent_entity,
                         source_object=str(child_registry.get("source_object")),
@@ -743,15 +795,28 @@ def build_relationship_plan_artifact(
                         detail={
                             "edge_id": edge["edge_id"],
                             "constraint_name": edge["constraint_name"],
-                            "failed_source_column": failed_column,
-                            "reason": reference_error,
+                            "failed_source_column": missing_components[0][1],
+                            "reason": (
+                                "PARTIAL_REFERENCE_COMPONENTS"
+                                if not all_components_missing
+                                else "MISSING_MANDATORY_REFERENCE_COMPONENT"
+                            ),
                             "child_identity_key": entry["target_identity_key"],
                             "child_columns": edge["child_columns"],
                             "parent_columns": edge["parent_columns"],
+                            "missing_components": [item[1] for item in missing_components],
                         },
                     )
                 )
                 continue
+            reference_parts = [
+                {
+                    "column": item[2],
+                    "type": item[3],
+                    "value": str(item[4]),
+                }
+                for item in component_results
+            ]
             reference_sha = sha256_json(reference_parts)
             tuple_key = tuple(part["value"] for part in reference_parts)
             if tuple_key in parent_ambiguous:

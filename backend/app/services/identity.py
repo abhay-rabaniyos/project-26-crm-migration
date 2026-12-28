@@ -762,6 +762,14 @@ def create_relationship_plan(
                 "IDENTITY_REGISTRY_SOURCE_CONNECTION_MISMATCH",
                 "Every identity registry must bind the same source connection as the mapping version.",
             )
+        if str(registry_row["source_schema_snapshot_id"]) != str(
+            version["source_schema_snapshot_id"]
+        ):
+            raise ApiError(
+                422,
+                "IDENTITY_REGISTRY_SOURCE_SCHEMA_MISMATCH",
+                "Every identity registry must bind the same source schema snapshot as the mapping version.",
+            )
         entry_rows = db.execute(
             f"""
             SELECT {ENTRY_COLUMNS} FROM identity_entries

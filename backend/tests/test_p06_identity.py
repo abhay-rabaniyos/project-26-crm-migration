@@ -1356,3 +1356,188 @@ def test_v06_04_cross_scope_denial_roles_immutability_and_colliding_keys(
     )
     assert archived_plan.status_code == 409
     assert archived_plan.json()["error"]["code"] == "PROJECT_ARCHIVED"
+
+
+# ------------------------------------------------------- RF-P06 corrections
+
+def test_rf_p06_01_transform_relationship_is_held_not_resolved(monkeypatch, seeded_database_url):
+    fixture = _build_alpha_fixture(monkeypatch, seeded_database_url)
+    dispositions = []
+    for item in fixture["version"]["fields"]:
+        entry = {
+            "target_field": item["target_field"],
+            "disposition": item["disposition"],
+            "source_field": item["source_field"],
+        }
+        if item["target_field"] == "people.organization_id":
+            entry["disposition"] = "TRANSFORM"
+            entry["source_field"] = "crm_source_contacts.account_id"
+            entry["transform"] = "trim"
+        dispositions.append(entry)
+    edited = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets/{fixture['version']['mapping_set_id']}/versions",
+        headers={HEADER: ALPHA_ANALYST},
+        json={"expected_parent_version_id": fixture["version"]["id"], "dispositions": dispositions},
+    )
+    assert edited.status_code == 201, edited.text
+    account_registry = _post_registry(ALPHA_PROJECT, ALPHA_ANALYST, _account_registry(fixture))
+    contact_registry = _post_registry(ALPHA_PROJECT, ALPHA_ANALYST, _contact_registry(fixture))
+    assert account_registry.status_code == 201 and contact_registry.status_code == 201
+    plan = _post_plan(
+        ALPHA_PROJECT,
+        ALPHA_ANALYST,
+        edited.json()["id"],
+        [account_registry.json()["id"], contact_registry.json()["id"]],
+    )
+    assert plan.status_code == 201, plan.text
+    body = plan.json()
+    assert body["status"] == "BLOCKED_UNRESOLVED"
+    assert body["artifact"]["relations"] == []
+    assert any(
+        item["exception_type"] == "UNSUPPORTED_RELATIONSHIP_SEMANTIC"
+        for item in body["artifact"]["exceptions"]
+    )
+
+
+def test_rf_p06_02_missing_mandatory_reference_component_is_held(monkeypatch, seeded_database_url):
+    contacts = [
+        {
+            "contact_id": "C01",
+            "account_id": None,
+            "email": "alpha@example.test",
+            "created_on": "2025-03-01",
+        },
+        CONTACT_ROWS[1],
+    ]
+    fixture = _build_alpha_fixture(
+        monkeypatch, seeded_database_url, contacts=contacts, suffix="rf0602"
+    )
+    account_registry = _post_registry(
+        ALPHA_PROJECT, ALPHA_ANALYST, _account_registry(fixture)
+    )
+    contact_registry = _post_registry(
+        ALPHA_PROJECT, ALPHA_ANALYST, _contact_registry(fixture)
+    )
+    assert account_registry.status_code == 201 and contact_registry.status_code == 201
+    plan = _post_plan(
+        ALPHA_PROJECT,
+        ALPHA_ANALYST,
+        fixture["version"]["id"],
+        [account_registry.json()["id"], contact_registry.json()["id"]],
+    )
+    assert plan.status_code == 201, plan.text
+    body = plan.json()
+    assert body["status"] == "BLOCKED_UNRESOLVED"
+    orphan_exceptions = [
+        item
+        for item in body["artifact"]["exceptions"]
+        if item["exception_type"] == "ORPHAN_REFERENCE"
+    ]
+    assert any(
+        item["detail"].get("reason") == "MISSING_MANDATORY_REFERENCE_COMPONENT"
+        for item in orphan_exceptions
+    )
+    assert all(
+        item["status"] != "OPTIONAL_NULL"
+        for item in body["artifact"].get("relations", [])
+    )
+
+
+def test_rf_p06_04_same_connection_different_source_schema_revision_is_rejected(
+    monkeypatch, seeded_database_url
+):
+    fixture = _build_alpha_fixture(monkeypatch, seeded_database_url)
+    connection_id = fixture["dataset"]["connection_id"]
+    second_schema = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/connections/{connection_id}/schema-snapshots",
+        headers={HEADER: ALPHA_ANALYST},
+        json={"options": {}},
+    )
+    assert second_schema.status_code == 201, second_schema.text
+    mapping = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-sets",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "source_schema_snapshot_id": second_schema.json()["id"],
+            "target_schema_snapshot_id": fixture["target"]["id"],
+        },
+    )
+    assert mapping.status_code == 201, mapping.text
+    account_registry = _post_registry(
+        ALPHA_PROJECT, ALPHA_ANALYST, _account_registry(fixture)
+    )
+    contact_registry = _post_registry(
+        ALPHA_PROJECT, ALPHA_ANALYST, _contact_registry(fixture)
+    )
+    assert account_registry.status_code == 201 and contact_registry.status_code == 201
+    plan = _post_plan(
+        ALPHA_PROJECT,
+        ALPHA_ANALYST,
+        mapping.json()["id"],
+        [account_registry.json()["id"], contact_registry.json()["id"]],
+    )
+    assert plan.status_code == 422, plan.text
+    assert plan.json()["error"]["code"] == "IDENTITY_REGISTRY_SOURCE_SCHEMA_MISMATCH"
+
+
+def test_rf_p06_05_same_tenant_different_project_denied(monkeypatch, seeded_database_url):
+    _enable(monkeypatch, seeded_database_url)
+    fixture = _build_alpha_fixture(monkeypatch, seeded_database_url)
+    registry = _post_registry(ALPHA_PROJECT, ALPHA_ANALYST, _account_registry(fixture))
+    assert registry.status_code == 201, registry.text
+    project2 = client.post(
+        f"/api/v1/projects",
+        headers={HEADER: ALPHA_ANALYST},
+        json={"external_id": "alpha-p06-rf05", "name": "Alpha P06 RF05"},
+    )
+    assert project2.status_code == 201, project2.text
+    project2_id = project2.json()["id"]
+    read_response = client.get(
+        f"/api/v1/projects/{project2_id}/identity-registries/{registry.json()['id']}",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert read_response.status_code in (403, 404)
+    list_response = client.get(
+        f"/api/v1/projects/{project2_id}/identity-registries",
+        headers={HEADER: ALPHA_ANALYST},
+    )
+    assert list_response.status_code in (403, 404, 200)
+    if list_response.status_code == 200:
+        assert all(item["id"] != registry.json()["id"] for item in list_response.json()["items"])
+
+
+def test_rf_p06_05_same_project_different_source_denied(monkeypatch, seeded_database_url):
+    fixture = _build_alpha_fixture(monkeypatch, seeded_database_url)
+    first_registry = _post_registry(
+        ALPHA_PROJECT, ALPHA_ANALYST, _account_registry(fixture)
+    )
+    assert first_registry.status_code == 201, first_registry.text
+    second_dataset = _source_dataset(
+        monkeypatch,
+        seeded_database_url,
+        project_id=ALPHA_PROJECT,
+        tenant_id=ALPHA_TENANT,
+        subject=ALPHA_ANALYST,
+        membership_id=ALPHA_ANALYST_MEMBERSHIP,
+        suffix="rf0605-source2",
+        accounts=ACCOUNT_ROWS,
+        contacts=CONTACT_ROWS[:2],
+    )
+    second_registry_payload = {
+        "source_snapshot_id": second_dataset["snapshot_id"],
+        "source_schema_snapshot_id": second_dataset["schema_snapshot_id"],
+        "source_object": "crm_source_accounts",
+        "target_schema_snapshot_id": fixture["target"]["id"],
+        "target_entity": "organizations",
+        "key_definition": [{"source_column": "account_id", "target_column": "id", "type": "text"}],
+    }
+    second_registry = _post_registry(ALPHA_PROJECT, ALPHA_ANALYST, second_registry_payload)
+    assert second_registry.status_code == 201, second_registry.text
+    plan = _post_plan(
+        ALPHA_PROJECT,
+        ALPHA_ANALYST,
+        fixture["version"]["id"],
+        [first_registry.json()["id"], second_registry.json()["id"]],
+    )
+    assert plan.status_code == 422, plan.text
+    assert plan.json()["error"]["code"] == "IDENTITY_REGISTRY_SOURCE_CONNECTION_MISMATCH"
