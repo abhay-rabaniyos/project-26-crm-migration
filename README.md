@@ -60,7 +60,7 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 
 | Area | Implementation |
 | --- | --- |
-| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0009` and a SHA-256 checksum ledger. |
+| Database | PostgreSQL 16 with versioned SQL migrations `0001` to `0010` and a SHA-256 checksum ledger. |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 and the accepted LangGraph advisory workflow. |
 | Frontend | React, TypeScript and Vite. Includes the P01 project workspace and the separate legacy AA008 demo view. |
 | Identity | Development-only synthetic identity header `X-Synthetic-User-Subject`. Production authentication is not implemented. |
@@ -73,6 +73,9 @@ The original AA008 cloud deployment is provenance only. It is not a validated de
 | P01 workspace | Project list and selection, scoped summary, role-aware navigation, analysis and draft actions, reviewer decisions, lifecycle actions, project creation, audit history and explicit denied states. |
 | P05 semantic assistance | Opt-in bounded adapter sends minimized schema metadata only. Suggestions are advisory and stored separately from mapping versions. Provider disabled by default. |
 | P05 mapping approval | Immutable maker-checker approval bound to the exact mapping version, artifact digest, schema snapshots and policy versions. New versions, schema drift or policy changes make approval stale. |
+| P06 identity registries | Project-scoped typed composite source keys and deterministic target identity keys. Repeated keys map to one identity without merging rows; competing keys and invalid parts are held. |
+| P06 dependency plans | Declared target foreign keys only, deterministic parent-before-child order with provenance, row-level resolution through scoped registries, orphan holds, and validated nullable self-reference cycle strategy. |
+| P06 Dependencies screen | Read-only project-scoped evidence view for registries, ordered plan, edges, resolved relations and identity exception queue. |
 
 ### Database schema summary
 
@@ -276,6 +279,38 @@ P05 evidence: `docs/phase-evidence/P05/P05_COMPLETION_REPORT.md` and
 `docs/phase-evidence/P05/validation/P05_VALIDATION_RESULTS.csv`. Open owner
 questions: `docs/Customer_Validation_Queue/P05_Business_Questions.md`.
 
+## P06 identity, relationship and dependency intelligence
+
+Migration `0010_p06_identity_dependencies.sql` adds append-only
+`identity_registries`, `identity_entries`, `relationship_plans` and
+`identity_exceptions`. Source keys are namespaced by tenant, project, source
+connection, snapshot, entity and object. Typed key parts are canonicalized as
+text, integer, numeric, date or boolean. Repeated keys resolve to one
+deterministic target identity while every row stays separate. Competing
+natural keys, missing or invalid parts and target-key collisions hold the
+affected rows.
+
+Relationship plans require a mapping version and project-scoped identity
+registries. Edges come only from declared target foreign keys with schema
+snapshot and constraint provenance. A deterministic topological order places
+parents before children. Orphans and unresolved child references hold the plan
+as `BLOCKED_UNRESOLVED`; no guessed foreign key, silent null or duplicate
+relation exists. Cycles block under default `REJECT`; the only accepted
+strategy is `DEFER_NULLABLE_SELF_REFERENCE` for a single-entity self-reference
+with a declared nullable target column.
+
+| Validation | Status | Summary |
+| --- | --- | --- |
+| V06-01 scoped typed identity | PASS | Typed canonicalization, source namespace, repeated key same identity, rows preserved, missing/invalid parts and collisions held, competing keys held without merge. |
+| V06-02 relationship order | PASS | Declared foreign keys only, deterministic parent-before-child order with provenance, resolved child references, orphan rejection, replay hash stable. |
+| V06-03 orphans, conflicts, cycles | PASS | Orphans and competing natural keys queued with evidence; self and multi-entity cycles blocked; validated nullable self-reference deferral only. |
+| V06-04 tenant and project isolation | PASS | Cross-project and cross-tenant IDs denied; cross-project registry reference and cross-source registry denied; roles, immutability triggers and colliding keys tested; UI shows authorized evidence only. |
+
+P06 evidence: `docs/phase-evidence/P06/P06_COMPLETION_REPORT.md`,
+`docs/phase-evidence/P06/validation/P06_VALIDATION_RESULTS.csv` and
+`docs/phase-evidence/P06/ui/P06_UI_WALKTHROUGH.json`. Open owner questions:
+`docs/Customer_Validation_Queue/P06_Business_Questions.md`.
+
 ## Known limitations and deferred work
 
 - Production authentication, session management and identity provider are not implemented. `CQ-P01-01` remains open.
@@ -289,6 +324,9 @@ questions: `docs/Customer_Validation_Queue/P05_Business_Questions.md`.
 - An adopted semantic suggestion is not pre-filled into a mapping version; the author re-edits dispositions explicitly (GAP-P05-03).
 - Database-level approval identity binding hardening is registered for security qualification (GAP-P05-04).
 - Keyboard, error-state, API/UI parity and UI reference evidence are registered for the planned UI/UX qualification activity (GAP-P05-05).
+- P06 Dependencies screen reads persisted evidence only; create forms are not implemented and creation uses scoped API calls (GAP-P06-01).
+- P06 list endpoints return full artifacts and entries; pagination and lightweight summaries are deferred to performance qualification (GAP-P06-02).
+- P06 cycle handling supports `REJECT` and nullable self-reference deferral only; other strategies need owner approval (GAP-P06-03, CQ-P06-02).
 - Full independent Repomix content reproduction remains for reviewer verification.
 - Dependency ranges inherited from AA008 remain; only `psycopg[binary]==3.3.11` is exactly pinned. Inherited dependency guardrails remain in the gap register.
 - The role workspace is a minimum P01 functional shell, not a full application redesign.

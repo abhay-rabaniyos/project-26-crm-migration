@@ -1,0 +1,75 @@
+{
+  "phase": "P06",
+  "browser": "Chrome via playwright-core",
+  "viewport": "1440x1200",
+  "app_url": "http://127.0.0.1:53103",
+  "api_url": "http://127.0.0.1:53102",
+  "steps": [
+    {
+      "step": "analyst_ordered_plan_and_provenance",
+      "status": "PASS",
+      "screenshot": "01_analyst_ordered_plan_and_provenance.png"
+    },
+    {
+      "step": "analyst_competing_keys_and_exception_queue",
+      "status": "PASS",
+      "screenshot": "02_analyst_competing_keys_and_exception_queue.png"
+    },
+    {
+      "step": "analyst_repeated_key_rows_preserved",
+      "status": "PASS",
+      "screenshot": "03_analyst_repeated_key_rows_preserved.png"
+    },
+    {
+      "step": "reviewer_readonly_dependencies",
+      "status": "PASS",
+      "screenshot": "04_reviewer_readonly_dependencies.png"
+    },
+    {
+      "step": "dependency_error_state",
+      "status": "PASS",
+      "screenshot": "05_dependency_error_state.png"
+    }
+  ],
+  "api_ui_parity": {
+    "clean_view": {
+      "plan_id": "a41555cf-60a6-4fa3-a0d1-e1a06a38d860",
+      "plan_status": "BLOCKED_UNRESOLVED",
+      "artifact_sha256_matches_api": true,
+      "ordered_entities_match_api": true,
+      "declared_edge_count": 1,
+      "resolved_relation_count": 2,
+      "orphan_count": 1,
+      "exception_queue_total": 4
+    },
+    "ambiguous_registry": {
+      "held": 3,
+      "resolved": 0,
+      "competing_natural_key": true
+    },
+    "repeated_key_registry": {
+      "rows": 3,
+      "resolved": 3,
+      "held": 0,
+      "repeated_key_count": 1,
+      "distinct_target_identities": 2
+    },
+    "reviewer_read_only": {
+      "analyst_note_hidden": true,
+      "plan_hash_matches_api": true,
+      "keyboard_registry_selection": true
+    },
+    "error_state": {
+      "code_visible": true,
+      "correlation_id_visible": true
+    }
+  },
+  "console_errors": [],
+  "expected_network_console_entries": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "expected_network_note": "Includes the intentional simulated 500 response for the error-state step and browser favicon 404; no JavaScript page errors occurred.",
+  "ui_walkthrough_passed": true
+}
