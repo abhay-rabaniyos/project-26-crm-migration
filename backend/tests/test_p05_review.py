@@ -17,6 +17,7 @@ from app.ai.semantic import (
 from app.db.connection import open_connection
 from app.main import app
 from app.scope.context import ScopeContext
+from app.services import mappings as mapping_service
 from app.services import review as review_service
 
 from test_p04_mapping import (
@@ -754,6 +755,311 @@ def test_v05_03_approval_binding_supersession_and_gate(monkeypatch, seeded_datab
                 entry_point="worker",
             )
     assert getattr(error.value, "code", None) == "APPROVAL_REQUIRED"
+
+
+# ------------------------------------------- RF-P05-01 / RF-P05-02 corrections
+
+
+def _create_schema_drift(monkeypatch, database_url: str, version: dict) -> dict:
+    other = _create_source_schema(
+        monkeypatch, ALPHA_PROJECT, "rf01-drift-source", "crm_source_accounts.csv"
+    )
+    response = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/schema-diffs",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "base_schema_snapshot_id": version["source_schema_snapshot_id"],
+            "target_schema_snapshot_id": other["id"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["material_drift"] is True, body
+    markers = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/stale-markers",
+        headers={HEADER: ALPHA_ANALYST},
+    ).json()["items"]
+    assert any(
+        marker["artifact_type"] == "SCHEMA_SNAPSHOT"
+        and marker["artifact_id"] == version["source_schema_snapshot_id"]
+        for marker in markers
+    )
+    return body
+
+
+def test_rf_p05_01_rejects_already_stale_schema_at_approval(monkeypatch, seeded_database_url):
+    version = _mapping_version(monkeypatch, seeded_database_url)
+    resolved = _save_resolved_version(monkeypatch, seeded_database_url, version)
+    drift = _create_schema_drift(monkeypatch, seeded_database_url, resolved)
+    assert drift["material_drift"] is True
+
+    approved = _approve(monkeypatch, seeded_database_url, resolved)
+    assert approved.status_code == 409, approved.text
+    assert approved.json()["error"]["code"] == "APPROVAL_SCHEMA_DRIFT"
+
+    returned = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "RETURNED",
+            "reason": "Drifted schema must be re-saved as a new version.",
+            "expected_artifact_sha256": resolved["artifact_sha256"],
+        },
+    )
+    assert returned.status_code == 409
+    assert returned.json()["error"]["code"] == "APPROVAL_SCHEMA_DRIFT"
+
+    with psycopg.connect(seeded_database_url) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM mapping_approvals WHERE mapping_version_id = %s",
+            (resolved["id"],),
+        ).fetchone()[0]
+        audits = db.execute(
+            """
+            SELECT metadata FROM audit_events
+            WHERE action = 'MAPPING_APPROVAL_BLOCKED'
+              AND entity_id = %s
+            """,
+            (resolved["id"],),
+        ).fetchall()
+    assert count == 0
+    assert any(
+        item[0].get("reason_code") == "APPROVAL_SCHEMA_DRIFT"
+        for item in audits
+    )
+
+    state = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approval",
+        headers={HEADER: ALPHA_REVIEWER},
+    ).json()
+    assert state["approval_status"] == "NOT_APPROVED"
+    assert state["history"] == []
+
+    # Even a database-inserted approval bound to this drifted schema is rejected
+    # by the shared gate with the drift reason.
+    with psycopg.connect(seeded_database_url) as db:
+        db.execute(
+            """
+            INSERT INTO mapping_approvals (
+                tenant_id, project_id, mapping_set_id, mapping_version_id,
+                mapping_version, decision, reason, artifact_sha256,
+                source_schema_snapshot_id, target_schema_snapshot_id,
+                source_schema_hash, target_schema_hash, rules_version,
+                engine_version, score_version, policy_version,
+                author_membership_id, author_user_id,
+                reviewer_membership_id, reviewer_user_id
+            )
+            SELECT tenant_id, project_id, mapping_set_id, id, version,
+                   'APPROVED', 'forged against drifted schema', artifact_sha256,
+                   source_schema_snapshot_id, target_schema_snapshot_id,
+                   source_schema_hash, target_schema_hash, rules_version,
+                   engine_version, score_version, %s,
+                   created_by_membership_id,
+                   (SELECT user_id FROM memberships WHERE id = created_by_membership_id),
+                   (SELECT id FROM memberships WHERE user_id = %s AND tenant_id = %s),
+                   %s
+            FROM mapping_versions WHERE id = %s
+            """,
+            (
+                SEMANTIC_POLICY_VERSION,
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                ALPHA_TENANT,
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                resolved["id"],
+            ),
+        )
+    gate = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approval-gate",
+        headers={HEADER: ALPHA_REVIEWER},
+    )
+    assert gate.status_code == 409
+    assert gate.json()["error"]["code"] == "APPROVAL_INVALID"
+    gate_state = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approval",
+        headers={HEADER: ALPHA_REVIEWER},
+    ).json()
+    assert gate_state["approval_status"] == "APPROVED_STALE"
+    assert "APPROVAL_SCHEMA_DRIFT" in gate_state["stale_reasons"]
+
+
+def test_rf_p05_01_concurrent_edit_during_approval_conflicts(
+    monkeypatch, seeded_database_url
+):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    version = _mapping_version(monkeypatch, seeded_database_url)
+    resolved = _save_resolved_version(monkeypatch, seeded_database_url, version)
+    set_id = resolved["mapping_set_id"]
+    analyst = _scope(seeded_database_url, ALPHA_ANALYST)
+
+    def approve_in_thread():
+        local_client = TestClient(app)
+        return local_client.post(
+            f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approvals",
+            headers={HEADER: ALPHA_REVIEWER},
+            json={
+                "decision": "APPROVED",
+                "reason": "Independent review racing a concurrent edit.",
+                "expected_artifact_sha256": resolved["artifact_sha256"],
+            },
+        )
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with open_connection(seeded_database_url) as db_a:
+            db_a.execute("BEGIN")
+            locked = db_a.execute(
+                """
+                SELECT id FROM mapping_sets
+                WHERE tenant_id = %s AND project_id = %s AND id = %s
+                FOR UPDATE
+                """,
+                (ALPHA_TENANT, ALPHA_PROJECT, set_id),
+            ).fetchone()
+            assert locked is not None
+            future = pool.submit(approve_in_thread)
+            time.sleep(0.4)
+            assert not future.done()
+            new_version = mapping_service.create_mapping_version(
+                db_a,
+                analyst,
+                UUID(ALPHA_PROJECT),
+                UUID(set_id),
+                expected_parent_version_id=UUID(resolved["id"]),
+                dispositions=_fully_resolved_dispositions(resolved["fields"]),
+            )
+            assert new_version["version"] == 3
+            db_a.commit()
+        response = future.result(timeout=15)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "APPROVAL_VERSION_SUPERSEDED"
+    with psycopg.connect(seeded_database_url) as db:
+        approved_rows = db.execute(
+            """
+            SELECT COUNT(*) FROM mapping_approvals
+            WHERE mapping_version_id = %s AND decision = 'APPROVED'
+            """,
+            (resolved["id"],),
+        ).fetchone()[0]
+        versions = db.execute(
+            "SELECT COUNT(*) FROM mapping_versions WHERE mapping_set_id = %s",
+            (set_id,),
+        ).fetchone()[0]
+    assert approved_rows == 0
+    assert versions == 3
+    state = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{new_version['id']}/approval",
+        headers={HEADER: ALPHA_REVIEWER},
+    ).json()
+    assert state["approval_status"] == "NOT_APPROVED"
+
+
+def test_rf_p05_02_decision_transitions_are_consistent(monkeypatch, seeded_database_url):
+    version = _mapping_version(monkeypatch, seeded_database_url)
+    resolved = _save_resolved_version(monkeypatch, seeded_database_url, version)
+    approved = _approve(monkeypatch, seeded_database_url, resolved)
+    assert approved.status_code == 201, approved.text
+
+    contradictory = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "RETURNED",
+            "reason": "Late return after approval must not be recorded.",
+            "expected_artifact_sha256": resolved["artifact_sha256"],
+        },
+    )
+    assert contradictory.status_code == 409, contradictory.text
+    assert contradictory.json()["error"]["code"] == "APPROVAL_ALREADY_DECIDED"
+
+    repeated = _approve(monkeypatch, seeded_database_url, resolved)
+    assert repeated.status_code == 409
+    assert repeated.json()["error"]["code"] == "APPROVAL_EXISTS"
+
+    state = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approval",
+        headers={HEADER: ALPHA_REVIEWER},
+    ).json()
+    assert state["approval_status"] == "APPROVED_VALID"
+    assert len(state["history"]) == 1
+    assert state["history"][0]["decision"] == "APPROVED"
+    gate = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{resolved['id']}/approval-gate",
+        headers={HEADER: ALPHA_REVIEWER},
+    )
+    assert gate.status_code == 200
+
+    # The database also rejects a second decision row for the same version.
+    with psycopg.connect(seeded_database_url) as db:
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            db.execute(
+                """
+                INSERT INTO mapping_approvals (
+                    tenant_id, project_id, mapping_set_id, mapping_version_id,
+                    mapping_version, decision, reason, artifact_sha256,
+                    source_schema_snapshot_id, target_schema_snapshot_id,
+                    source_schema_hash, target_schema_hash, rules_version,
+                    engine_version, score_version, policy_version,
+                    author_membership_id, author_user_id,
+                    reviewer_membership_id, reviewer_user_id
+                )
+                SELECT tenant_id, project_id, mapping_set_id, id, version,
+                       'RETURNED', 'forged second decision', artifact_sha256,
+                       source_schema_snapshot_id, target_schema_snapshot_id,
+                       source_schema_hash, target_schema_hash, rules_version,
+                       engine_version, score_version, %s,
+                       created_by_membership_id,
+                       (SELECT user_id FROM memberships WHERE id = created_by_membership_id),
+                       (SELECT id FROM memberships WHERE user_id = %s AND tenant_id = %s),
+                       %s
+                FROM mapping_versions WHERE id = %s
+                """,
+                (
+                    SEMANTIC_POLICY_VERSION,
+                    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                    ALPHA_TENANT,
+                    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                    resolved["id"],
+                ),
+            )
+        db.rollback()
+
+    # A new version is required for further revisions. RETURNED is terminal for
+    # its version too, and the audit history stays intact.
+    revised = _save_resolved_version(monkeypatch, seeded_database_url, resolved)
+    returned = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{revised['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "RETURNED",
+            "reason": "Revise the transform reason in a new version.",
+            "expected_artifact_sha256": revised["artifact_sha256"],
+        },
+    )
+    assert returned.status_code == 201, returned.text
+    assert returned.json()["approval_status"] == "NOT_APPROVED"
+    approve_returned = _approve(monkeypatch, seeded_database_url, revised)
+    assert approve_returned.status_code == 409
+    assert approve_returned.json()["error"]["code"] == "APPROVAL_ALREADY_DECIDED"
+    revise_again = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{revised['id']}/approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "RETURNED",
+            "reason": "Second return on the same version.",
+            "expected_artifact_sha256": revised["artifact_sha256"],
+        },
+    )
+    assert revise_again.status_code == 409
+    assert revise_again.json()["error"]["code"] == "APPROVAL_ALREADY_DECIDED"
+    revised_state = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/mapping-versions/{revised['id']}/approval",
+        headers={HEADER: ALPHA_REVIEWER},
+    ).json()
+    assert revised_state["approval_status"] == "NOT_APPROVED"
+    assert len(revised_state["history"]) == 1
+    assert revised_state["history"][0]["decision"] == "RETURNED"
 
 
 # ------------------------------------------------------- V05-04 / R05-04

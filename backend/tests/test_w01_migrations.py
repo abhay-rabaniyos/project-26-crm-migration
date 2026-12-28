@@ -27,8 +27,10 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0006_p03_discovery_profiling",
         "0007_p04_mapping",
         "0008_p05_semantic_approval",
+        "0009_p05_approval_decision_consistency",
     ]
     assert [row["status"] for row in first] == [
+        "applied",
         "applied",
         "applied",
         "applied",
@@ -154,6 +156,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "skipped",
         "skipped",
         "skipped",
+        "skipped",
     ]
 
 
@@ -173,8 +176,18 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
         apply_migrations(url, tampered_dir)
 
     with psycopg.connect(url) as connection:
+        indexes = {
+            row[0]
+            for row in connection.execute(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'"
+            ).fetchall()
+        }
+    assert "mapping_approvals_one_decision_per_version" in indexes
+    assert "mapping_approvals_one_approved_per_version" not in indexes
+
+    with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 8
+    assert count == 9
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

@@ -582,6 +582,57 @@ def _approval_stale_reasons(
     return reasons
 
 
+def _schema_binding_reasons(
+    db: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    version: dict[str, Any],
+) -> list[str]:
+    """Reasons why the schema snapshots bound to a version are already invalid."""
+    reasons: list[str] = []
+    snapshots = db.execute(
+        """
+        SELECT id, schema_hash FROM schema_snapshots
+        WHERE tenant_id = %s AND project_id = %s AND id = ANY(%s)
+        """,
+        (
+            scope.tenant_id,
+            project_id,
+            [
+                version["source_schema_snapshot_id"],
+                version["target_schema_snapshot_id"],
+            ],
+        ),
+    ).fetchall()
+    hashes = {str(row["id"]): row["schema_hash"] for row in snapshots}
+    if (
+        hashes.get(str(version["source_schema_snapshot_id"]))
+        != version["source_schema_hash"]
+        or hashes.get(str(version["target_schema_snapshot_id"]))
+        != version["target_schema_hash"]
+    ):
+        reasons.append("APPROVAL_SCHEMA_STALE")
+    drift = db.execute(
+        """
+        SELECT COUNT(*) AS count FROM drift_stale_markers
+        WHERE tenant_id = %s AND project_id = %s
+          AND artifact_type = 'SCHEMA_SNAPSHOT'
+          AND artifact_id = ANY(%s)
+        """,
+        (
+            scope.tenant_id,
+            project_id,
+            [
+                version["source_schema_snapshot_id"],
+                version["target_schema_snapshot_id"],
+            ],
+        ),
+    ).fetchone()
+    if drift and int(drift["count"]) > 0:
+        reasons.append("APPROVAL_SCHEMA_DRIFT")
+    return reasons
+
+
 def approval_state(
     db: psycopg.Connection,
     scope: ScopeContext,
@@ -619,9 +670,12 @@ def approval_state(
         entry["valid"] = not reasons
         entry["stale_reasons"] = reasons
         history.append(entry)
-        if current is None and row["decision"] == "APPROVED":
-            current = entry
-            current_reasons = reasons
+    # The newest recorded decision is authoritative. One decision per version is
+    # enforced by the database, so a later RETURNED row would override an earlier
+    # APPROVED row and the version would no longer report APPROVED_VALID.
+    if rows and rows[0]["decision"] == "APPROVED":
+        current = history[0]
+        current_reasons = history[0]["stale_reasons"]
     coverage = (version["artifact"] or {}).get("coverage") or {}
     unresolved = list(coverage.get("uncovered_required_fields") or [])
     if current is None:
@@ -738,21 +792,140 @@ def create_mapping_approval(
             "Required unresolved mapping items block approval: "
             + ", ".join(unresolved[:10]),
         )
+    schema_reasons = _schema_binding_reasons(
+        db, scope, project_id, version
+    )
+    if schema_reasons:
+        record_audit_event(
+            db,
+            tenant_id=scope.tenant_id,
+            project_id=project_id,
+            actor_user_id=scope.user_id,
+            actor_membership_id=scope.membership_id,
+            action="MAPPING_APPROVAL_BLOCKED",
+            entity_type="MAPPING_VERSION",
+            entity_id=version_id,
+            correlation_id=correlation_id,
+            metadata={
+                "reason_code": schema_reasons[0],
+                "stale_reasons": schema_reasons,
+                "mapping_version_id": version_id,
+            },
+        )
+        raise ApiError(
+            409,
+            schema_reasons[0],
+            "The schema snapshots bound to this mapping version are stale or "
+            "have material drift. Saving a new mapping version is required "
+            "before a governance decision can be recorded.",
+        )
     try:
         with db.transaction():
-            existing = db.execute(
+            # Lock in the same order as P04 create_mapping_version: mapping set
+            # first, then the latest version. This serialises approval against
+            # a concurrent edit so a newer version cannot slip in unseen.
+            locked_set = db.execute(
                 """
-                SELECT id FROM mapping_approvals
-                WHERE tenant_id = %s AND project_id = %s AND mapping_version_id = %s
-                  AND decision = 'APPROVED'
+                SELECT id FROM mapping_sets
+                WHERE tenant_id = %s AND project_id = %s AND id = %s
+                FOR UPDATE
+                """,
+                (scope.tenant_id, project_id, version["mapping_set_id"]),
+            ).fetchone()
+            if locked_set is None:
+                raise ApiError(
+                    404, "MAPPING_SET_NOT_FOUND", "Mapping set was not found."
+                )
+            latest = db.execute(
+                f"""
+                SELECT {VERSION_COLUMNS} FROM mapping_versions
+                WHERE tenant_id = %s AND project_id = %s AND mapping_set_id = %s
+                ORDER BY version DESC
+                LIMIT 1
+                FOR UPDATE
+                """,
+                (scope.tenant_id, project_id, version["mapping_set_id"]),
+            ).fetchone()
+            locked_version = db.execute(
+                f"""
+                SELECT {VERSION_COLUMNS} FROM mapping_versions
+                WHERE tenant_id = %s AND project_id = %s AND id = %s
                 """,
                 (scope.tenant_id, project_id, version_id),
             ).fetchone()
-            if decision == "APPROVED" and existing is not None:
+            if locked_version is None:
+                raise ApiError(
+                    404, "MAPPING_VERSION_NOT_FOUND", "Mapping version was not found."
+                )
+            if latest is None or str(locked_version["id"]) != str(latest["id"]):
                 raise ApiError(
                     409,
-                    "APPROVAL_EXISTS",
-                    "This mapping version already has an approval decision.",
+                    "APPROVAL_VERSION_SUPERSEDED",
+                    "A newer mapping version exists. Reload the latest version before deciding.",
+                )
+            if expected_artifact_sha256 != locked_version["artifact_sha256"]:
+                raise ApiError(
+                    409,
+                    "STALE_MAPPING_ARTIFACT",
+                    "The mapping version changed since it was loaded. Reload and retry.",
+                )
+            locked_author_user_id = _author_user_id(
+                db, scope, locked_version["created_by_membership_id"]
+            )
+            if locked_author_user_id == scope.user_id:
+                raise ApiError(
+                    403,
+                    "SELF_APPROVAL_NOT_ALLOWED",
+                    "The mapping author cannot approve or return their own version.",
+                )
+            locked_coverage = (locked_version["artifact"] or {}).get("coverage") or {}
+            locked_unresolved = list(
+                locked_coverage.get("uncovered_required_fields") or []
+            )
+            if decision == "APPROVED" and locked_unresolved:
+                raise ApiError(
+                    422,
+                    "APPROVAL_BLOCKED_UNRESOLVED",
+                    "Required unresolved mapping items block approval: "
+                    + ", ".join(locked_unresolved[:10]),
+                )
+            locked_schema_reasons = _schema_binding_reasons(
+                db, scope, project_id, locked_version
+            )
+            if locked_schema_reasons:
+                raise ApiError(
+                    409,
+                    locked_schema_reasons[0],
+                    "The schema snapshots bound to this mapping version are stale "
+                    "or have material drift. Saving a new mapping version is "
+                    "required before a governance decision can be recorded.",
+                )
+            existing_rows = db.execute(
+                """
+                SELECT decision FROM mapping_approvals
+                WHERE tenant_id = %s AND project_id = %s AND mapping_version_id = %s
+                """,
+                (scope.tenant_id, project_id, version_id),
+            ).fetchall()
+            if any(item["decision"] == "APPROVED" for item in existing_rows):
+                if decision == "APPROVED":
+                    raise ApiError(
+                        409,
+                        "APPROVAL_EXISTS",
+                        "This mapping version already has an approval decision.",
+                    )
+                raise ApiError(
+                    409,
+                    "APPROVAL_ALREADY_DECIDED",
+                    "An approved mapping version cannot be returned. Create a new "
+                    "mapping version for further revisions.",
+                )
+            if existing_rows:
+                raise ApiError(
+                    409,
+                    "APPROVAL_ALREADY_DECIDED",
+                    "This mapping version already has a recorded decision. Create a "
+                    "new mapping version for further revisions.",
                 )
             row = db.execute(
                 f"""
@@ -771,22 +944,22 @@ def create_mapping_approval(
                 (
                     scope.tenant_id,
                     project_id,
-                    version["mapping_set_id"],
-                    version["id"],
-                    version["version"],
+                    locked_version["mapping_set_id"],
+                    locked_version["id"],
+                    locked_version["version"],
                     decision,
                     clean_reason,
-                    version["artifact_sha256"],
-                    version["source_schema_snapshot_id"],
-                    version["target_schema_snapshot_id"],
-                    version["source_schema_hash"],
-                    version["target_schema_hash"],
-                    version["rules_version"],
-                    version["engine_version"],
-                    version["score_version"],
+                    locked_version["artifact_sha256"],
+                    locked_version["source_schema_snapshot_id"],
+                    locked_version["target_schema_snapshot_id"],
+                    locked_version["source_schema_hash"],
+                    locked_version["target_schema_hash"],
+                    locked_version["rules_version"],
+                    locked_version["engine_version"],
+                    locked_version["score_version"],
                     SEMANTIC_POLICY_VERSION,
-                    version["created_by_membership_id"],
-                    author_user_id,
+                    locked_version["created_by_membership_id"],
+                    locked_author_user_id,
                     scope.membership_id,
                     scope.user_id,
                 ),
@@ -800,21 +973,36 @@ def create_mapping_approval(
                 entity_id=row["id"],
                 correlation_id=correlation_id,
                 metadata={
-                    "mapping_version_id": version["id"],
-                    "mapping_version": version["version"],
+                    "mapping_version_id": locked_version["id"],
+                    "mapping_version": locked_version["version"],
                     "decision": decision,
-                    "artifact_sha256": version["artifact_sha256"],
-                    "source_schema_hash": version["source_schema_hash"],
-                    "target_schema_hash": version["target_schema_hash"],
+                    "artifact_sha256": locked_version["artifact_sha256"],
+                    "source_schema_hash": locked_version["source_schema_hash"],
+                    "target_schema_hash": locked_version["target_schema_hash"],
                     "policy_version": SEMANTIC_POLICY_VERSION,
                     "independent_reviewer": True,
                 },
             )
     except psycopg.errors.UniqueViolation as exc:
+        existing = db.execute(
+            """
+            SELECT id FROM mapping_approvals
+            WHERE tenant_id = %s AND project_id = %s AND mapping_version_id = %s
+              AND decision = 'APPROVED'
+            """,
+            (scope.tenant_id, project_id, version_id),
+        ).fetchone()
+        if existing is not None:
+            raise ApiError(
+                409,
+                "APPROVAL_EXISTS",
+                "This mapping version already has an approval decision.",
+            ) from exc
         raise ApiError(
             409,
-            "APPROVAL_EXISTS",
-            "This mapping version already has an approval decision.",
+            "APPROVAL_ALREADY_DECIDED",
+            "This mapping version already has a recorded decision. Create a new "
+            "mapping version for further revisions.",
         ) from exc
     state = approval_state(db, scope, project_id, version_id, correlation_id=correlation_id)
     state["recorded_decision"] = _approval_dict(row)
