@@ -28,8 +28,9 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0007_p04_mapping",
         "0008_p05_semantic_approval",
         "0009_p05_approval_decision_consistency",
-        "0010_p06_identity_dependencies",
-    ]
+                    "0010_p06_identity_dependencies",
+            "0011_p07_transformation",
+        ]
     assert [row["status"] for row in first] == [
         "applied",
         "applied",
@@ -204,7 +205,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 10
+    assert count == 11
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):
