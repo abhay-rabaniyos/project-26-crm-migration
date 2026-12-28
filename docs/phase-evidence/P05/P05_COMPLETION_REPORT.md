@@ -7,7 +7,7 @@ claim reviewer acceptance and does not authorize P06.
 | --- | --- |
 | Accepted P05 starting baseline | `74dbee3` (P04 final documentation revision) |
 | Accepted P04 tested implementation revision | `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
-| P05 tested commit | recorded in the final submission comment after the tested commit is created |
+| P05 tested commit | `96b1305c7c7370e8423020dcb98cccd11b60084b` |
 | Source repository | https://github.com/abhay-rabaniyos/project-26-crm-migration |
 | Evidence repository | https://github.com/abhay-rabaniyos/project-26-review-evidence (restoration pending, nonblocking) |
 | P05 discussion | not supplied by the owner; no URL is invented |
@@ -124,5 +124,6 @@ development messages.
 - Independent golden labels remain out of scope (GAP-P04-04 retained).
 - Provider trace retention is internal; no customer retention policy exists
   (see P05 customer questions).
-- Repomix regeneration is reported separately; this report makes no claim that
-  an independent reviewer has verified hashes or coverage.
+- Sanitized Repomix: 122 of 346 tracked files, 1,221,599 bytes,
+  SHA-256 `4aa204f42c19cc13811dccc8d73da1b84fb6f364a9369b6516f7ba0af59caf33`.
+  Independent reviewer verification remains NOT_VERIFIED.

@@ -10,7 +10,7 @@ closure or P06 authorization.
 | Approved phase | P05 as pasted in the phase discussion; owner authorization `P05 — AUTHORIZED` |
 | P05 starting baseline | `74dbee3` (P04 final documentation revision) |
 | Accepted P04 tested implementation | `a103d5bd8459ad6a776eff0d29c1fb254416452f` |
-| P05 tested commit | recorded after creation; the tested tree is the commit before evidence-only changes |
+| P05 tested commit | `96b1305c7c7370e8423020dcb98cccd11b60084b` |
 | P05 evidence commit | recorded after creation |
 | Approved instructions repository SHA | NOT_PROVIDED by the owner; no value is invented |
 | Phase discussion URL | NOT_PROVIDED by the owner; no value is invented |
@@ -62,7 +62,7 @@ documentation, gap register and customer question updates.
 | Live external AI provider | NOT_RUN — provider not authorized |
 | Worker approval entry at runtime | NOT_RUN — no worker process exists; shared gate tested directly |
 | Independent golden labels | NOT_RUN — retained owner dependency GAP-P04-04 |
-| Repomix checksum and coverage | REPORTED by the developer; independent verification NOT_VERIFIED |
+| Repomix checksum and coverage | REPORTED: 122 of 346 files, 1,221,599 bytes, SHA-256 `4aa204f42c19cc13811dccc8d73da1b84fb6f364a9369b6516f7ba0af59caf33`; independent verification NOT_VERIFIED |
 | Evidence repository separation | NOT_RESTORED; current evidence stays in the application repository (nonblocking per owner) |
 
 ## Sanitization
