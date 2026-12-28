@@ -184,7 +184,7 @@ def apply_transform(
     if normalized is None:
         return value, "UNSUPPORTED_OPERATION", metadata
 
-    if value is None and normalized not in {"default"}:
+    if value is None and normalized not in {"default", "concat"}:
         # Nulls pass through unless a default is explicitly applied.
         metadata["output"] = None
         return None, None, metadata
