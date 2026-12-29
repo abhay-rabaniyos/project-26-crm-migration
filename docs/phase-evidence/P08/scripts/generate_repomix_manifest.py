@@ -9,7 +9,7 @@ from pathlib import Path
 
 EVIDENCE = Path(__file__).resolve().parents[1]
 REPO_ROOT = Path(__file__).resolve().parents[4]
-TESTED_COMMIT = "4daabc13c68c186b2b5404c2530a5a2d627a12ce"
+TESTED_COMMIT = "fb49a2fb0347e2c2519911fbc8004c4a98858a11"
 REPOMIX_PATH = EVIDENCE / "repomix" / "repomix-output.xml"
 MANIFEST_PATH = EVIDENCE / "repomix" / "P08_REPOMIX_MANIFEST.csv"
 SUMMARY_PATH = EVIDENCE / "repomix" / "P08_REPOMIX_SUMMARY.json"
