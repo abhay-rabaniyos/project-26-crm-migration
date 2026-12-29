@@ -5,12 +5,20 @@ import {
   IdentityKeyPart,
   IdentityRegistry,
   IdentityRegistryDetail,
+  MappingSet,
   RelationshipPlan,
+  SchemaSnapshot,
+  SnapshotSummary,
+  createIdentityRegistry,
+  createRelationshipPlan,
   getIdentityRegistry,
   getRelationshipPlan,
   listIdentityExceptions,
   listIdentityRegistries,
+  listMappingSets,
   listRelationshipPlans,
+  listSchemaSnapshots,
+  listSnapshots,
 } from './projectApi';
 
 type Props = {
@@ -56,21 +64,117 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [plan, setPlan] = useState<RelationshipPlan | null>(null);
   const [busy, setBusy] = useState('');
+  const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
+  const [schemas, setSchemas] = useState<SchemaSnapshot[]>([]);
+  const [mappingVersions, setMappingVersions] = useState<Array<{ id: string; label: string }>>([]);
+  const [notice, setNotice] = useState('');
+  const [registryDraft, setRegistryDraft] = useState({
+    source_snapshot_id: '',
+    source_schema_snapshot_id: '',
+    source_object: '',
+    target_schema_snapshot_id: '',
+    target_entity: '',
+    source_column: '',
+    target_column: '',
+    type: 'text',
+  });
+  const [planDraft, setPlanDraft] = useState({
+    mapping_version_id: '',
+    identity_registry_ids: [] as string[],
+    cycle_strategy: 'REJECT',
+  });
 
   const writable = canManage && projectActive;
+  const sourceSnapshots = snapshots.filter((item) => item.direction === 'SOURCE');
+  const sourceSchemas = schemas.filter((item) => item.direction === 'SOURCE');
+  const targetSchemas = schemas.filter((item) => item.direction === 'DESTINATION');
+  const selectedRegistrySnapshot = sourceSnapshots.find(
+    (item) => item.id === registryDraft.source_snapshot_id,
+  );
+  const selectedSourceSchema = sourceSchemas.find(
+    (item) => item.id === registryDraft.source_schema_snapshot_id,
+  );
+  const selectedTargetSchema = targetSchemas.find(
+    (item) => item.id === registryDraft.target_schema_snapshot_id,
+  );
+  const sourceColumns = (
+    selectedSourceSchema?.normalized_schema.objects.find(
+      (obj) => obj.name === registryDraft.source_object,
+    )?.columns ?? []
+  ).map((column) => column.name);
+  const targetEntities = (selectedTargetSchema?.normalized_schema.objects ?? []).map(
+    (obj) => obj.name,
+  );
+  const targetColumns = (
+    selectedTargetSchema?.normalized_schema.objects.find(
+      (obj) => obj.name === registryDraft.target_entity,
+    )?.columns ?? []
+  ).map((column) => column.name);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [registryList, planList, exceptionList] = await Promise.all([
-        listIdentityRegistries(subject, projectId),
-        listRelationshipPlans(subject, projectId),
-        listIdentityExceptions(subject, projectId),
-      ]);
+      const [registryList, planList, exceptionList, snapshotList, schemaList, setList] =
+        await Promise.all([
+          listIdentityRegistries(subject, projectId),
+          listRelationshipPlans(subject, projectId),
+          listIdentityExceptions(subject, projectId),
+          listSnapshots(subject, projectId),
+          listSchemaSnapshots(subject, projectId),
+          listMappingSets(subject, projectId),
+        ]);
       setRegistries(registryList.items);
       setPlans(planList.items);
       setExceptions(exceptionList.items);
+      setSnapshots(snapshotList.items);
+      setSchemas(schemaList.items);
+      const versionOptions: Array<{ id: string; label: string }> = [];
+      setList.items.forEach((set: MappingSet) => {
+        set.versions.forEach((version) => {
+          versionOptions.push({
+            id: version.id,
+            label: `Mapping v${version.version} · ${shortHash(version.artifact_sha256)}${version.stale ? ' · stale' : ''}`,
+          });
+        });
+      });
+      setMappingVersions(versionOptions);
+      setRegistryDraft((current) => ({
+        ...current,
+        source_snapshot_id:
+          current.source_snapshot_id &&
+          snapshotList.items.some(
+            (item) => item.id === current.source_snapshot_id && item.direction === 'SOURCE',
+          )
+            ? current.source_snapshot_id
+            : snapshotList.items.find((item) => item.direction === 'SOURCE')?.id ?? '',
+        source_schema_snapshot_id:
+          current.source_schema_snapshot_id &&
+          schemaList.items.some(
+            (item) => item.id === current.source_schema_snapshot_id && item.direction === 'SOURCE',
+          )
+            ? current.source_schema_snapshot_id
+            : schemaList.items.find((item) => item.direction === 'SOURCE')?.id ?? '',
+        target_schema_snapshot_id:
+          current.target_schema_snapshot_id &&
+          schemaList.items.some(
+            (item) =>
+              item.id === current.target_schema_snapshot_id && item.direction === 'DESTINATION',
+          )
+            ? current.target_schema_snapshot_id
+            : schemaList.items.find((item) => item.direction === 'DESTINATION')?.id ?? '',
+      }));
+      setPlanDraft((current) => ({
+        ...current,
+        mapping_version_id:
+          current.mapping_version_id &&
+          versionOptions.some((item) => item.id === current.mapping_version_id)
+            ? current.mapping_version_id
+            : versionOptions[0]?.id ?? '',
+        identity_registry_ids: current.identity_registry_ids.filter((id) =>
+          registryList.items.some((item) => item.id === id),
+        ),
+      }));
       setSelectedRegistryId((current) =>
         current && registryList.items.some((item) => item.id === current)
           ? current
@@ -141,6 +245,76 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
   const artifact = plan?.artifact ?? null;
   const summary = plan?.summary ?? null;
 
+  const submitRegistry = async () => {
+    if (!writable) return;
+    if (
+      !registryDraft.source_snapshot_id ||
+      !registryDraft.source_schema_snapshot_id ||
+      !registryDraft.target_schema_snapshot_id ||
+      !registryDraft.source_object ||
+      !registryDraft.target_entity ||
+      !registryDraft.source_column ||
+      !registryDraft.target_column
+    ) {
+      setError('Complete the snapshot, schema, object and key column selections before creating a registry.');
+      return;
+    }
+    setBusy('create-registry');
+    setError('');
+    setNotice('');
+    try {
+      const created = await createIdentityRegistry(subject, projectId, {
+        source_snapshot_id: registryDraft.source_snapshot_id,
+        source_schema_snapshot_id: registryDraft.source_schema_snapshot_id,
+        source_object: registryDraft.source_object,
+        target_schema_snapshot_id: registryDraft.target_schema_snapshot_id,
+        target_entity: registryDraft.target_entity,
+        key_definition: [
+          {
+            source_column: registryDraft.source_column,
+            target_column: registryDraft.target_column,
+            type: registryDraft.type,
+          },
+        ],
+      });
+      setNotice(
+        `Identity registry created: ${created.summary.resolved} resolved, ${created.summary.held} held of ${created.summary.rows} row(s).`,
+      );
+      setRegistryDraft((current) => ({ ...current, source_column: '', target_column: '' }));
+      await refresh();
+      setSelectedRegistryId(created.id);
+    } catch (cause) {
+      setError(messageOf(cause));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const submitPlan = async () => {
+    if (!writable) return;
+    if (!planDraft.mapping_version_id || planDraft.identity_registry_ids.length === 0) {
+      setError('Choose a mapping version and at least one identity registry before creating a plan.');
+      return;
+    }
+    setBusy('create-plan');
+    setError('');
+    setNotice('');
+    try {
+      const created = await createRelationshipPlan(subject, projectId, {
+        mapping_version_id: planDraft.mapping_version_id,
+        identity_registry_ids: planDraft.identity_registry_ids,
+        cycle_strategy: planDraft.cycle_strategy,
+      });
+      setNotice(`Relationship plan created with status ${created.status}.`);
+      await refresh();
+      setSelectedPlanId(created.id);
+    } catch (cause) {
+      setError(messageOf(cause));
+    } finally {
+      setBusy('');
+    }
+  };
+
   return (
     <div className="p01-stack" data-testid="dependencies-workspace">
       <section className="p01-card">
@@ -176,6 +350,293 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
         <div className="error-banner" role="alert" data-testid="dependency-error">
           <strong>Dependency action failed.</strong> {error}
         </div>
+      )}
+      {notice && (
+        <div className="success-banner" role="status" data-testid="dependency-notice">
+          {notice}
+        </div>
+      )}
+
+      {writable && (
+        <section className="p01-card" data-testid="dependency-create-card">
+          <div className="p01-card-heading">
+            <div>
+              <span className="eyebrow">CREATE EVIDENCE</span>
+              <h2>Create an identity registry and relationship plan</h2>
+            </div>
+            <span className="p01-muted">Typed scoped requests only · No guessed keys · No automatic merge</span>
+          </div>
+
+          <div className="p02-form-grid" data-testid="create-registry-form">
+            <label className="p01-field">
+              <span className="field-label">SOURCE snapshot</span>
+              <select
+                className="select-input"
+                data-testid="registry-snapshot-select"
+                value={registryDraft.source_snapshot_id}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({
+                    ...current,
+                    source_snapshot_id: event.target.value,
+                    source_object: '',
+                    source_column: '',
+                    target_column: '',
+                  }))
+                }
+              >
+                {sourceSnapshots.length === 0 && <option value="">No SOURCE snapshot exists</option>}
+                {sourceSnapshots.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    v{item.version} · {item.row_count} rows · {shortHash(item.content_hash)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">SOURCE schema snapshot</span>
+              <select
+                className="select-input"
+                data-testid="registry-source-schema-select"
+                value={registryDraft.source_schema_snapshot_id}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({
+                    ...current,
+                    source_schema_snapshot_id: event.target.value,
+                    source_column: '',
+                    target_column: '',
+                  }))
+                }
+              >
+                {sourceSchemas.length === 0 && <option value="">No SOURCE schema snapshot exists</option>}
+                {sourceSchemas.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.connector_type} · {shortHash(item.schema_hash)} ·{' '}
+                    {formatDate(item.created_at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">Target schema snapshot</span>
+              <select
+                className="select-input"
+                data-testid="registry-target-schema-select"
+                value={registryDraft.target_schema_snapshot_id}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({
+                    ...current,
+                    target_schema_snapshot_id: event.target.value,
+                    target_entity: '',
+                    source_column: '',
+                    target_column: '',
+                  }))
+                }
+              >
+                {targetSchemas.length === 0 && <option value="">No DESTINATION schema snapshot exists</option>}
+                {targetSchemas.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.connector_type} · {shortHash(item.schema_hash)} ·{' '}
+                    {formatDate(item.created_at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">Source object</span>
+              <select
+                className="select-input"
+                data-testid="registry-source-object-select"
+                value={registryDraft.source_object}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({
+                    ...current,
+                    source_object: event.target.value,
+                    source_column: '',
+                    target_column: '',
+                  }))
+                }
+              >
+                <option value="">Choose object</option>
+                {(selectedRegistrySnapshot?.selected_objects ?? []).map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">Target entity</span>
+              <select
+                className="select-input"
+                data-testid="registry-target-entity-select"
+                value={registryDraft.target_entity}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({
+                    ...current,
+                    target_entity: event.target.value,
+                    target_column: '',
+                  }))
+                }
+              >
+                <option value="">Choose target entity</option>
+                {targetEntities.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">Key type</span>
+              <select
+                className="select-input"
+                data-testid="registry-key-type-select"
+                value={registryDraft.type}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({ ...current, type: event.target.value }))
+                }
+              >
+                {['text', 'integer', 'numeric', 'date', 'boolean'].map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">Source key column</span>
+              <select
+                className="select-input"
+                data-testid="registry-source-column-select"
+                value={registryDraft.source_column}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({ ...current, source_column: event.target.value }))
+                }
+              >
+                <option value="">Choose source column</option>
+                {sourceColumns.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p01-field">
+              <span className="field-label">Target key column</span>
+              <select
+                className="select-input"
+                data-testid="registry-target-column-select"
+                value={registryDraft.target_column}
+                onChange={(event) =>
+                  setRegistryDraft((current) => ({ ...current, target_column: event.target.value }))
+                }
+              >
+                <option value="">Choose target column</option>
+                {targetColumns.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="p01-button-row">
+            <button
+              className="p01-primary-button"
+              data-testid="create-registry-button"
+              disabled={Boolean(busy) || !writable}
+              onClick={submitRegistry}
+            >
+              {busy === 'create-registry' ? 'Creating registry…' : 'Create identity registry'}
+            </button>
+          </div>
+
+          <div className="assess-subsection">
+            <h3>Relationship plan</h3>
+            <p className="p01-muted">
+              Select an existing mapping version and one or more identity registries. The planner
+              uses declared keys and declared target relationships only.
+            </p>
+            <div className="p02-form-grid" data-testid="create-plan-form">
+              <label className="p01-field">
+                <span className="field-label">Mapping version</span>
+                <select
+                  className="select-input"
+                  data-testid="plan-mapping-select"
+                  value={planDraft.mapping_version_id}
+                  onChange={(event) =>
+                    setPlanDraft((current) => ({ ...current, mapping_version_id: event.target.value }))
+                  }
+                >
+                  {mappingVersions.length === 0 && <option value="">No mapping version exists</option>}
+                  {mappingVersions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="p01-field">
+                <span className="field-label">Cycle strategy</span>
+                <select
+                  className="select-input"
+                  data-testid="plan-cycle-select"
+                  value={planDraft.cycle_strategy}
+                  onChange={(event) =>
+                    setPlanDraft((current) => ({ ...current, cycle_strategy: event.target.value }))
+                  }
+                >
+                  <option value="REJECT">REJECT — block any cycle</option>
+                  <option value="DEFER_NULLABLE_SELF_REFERENCE">
+                    DEFER_NULLABLE_SELF_REFERENCE — validated nullable self-reference only
+                  </option>
+                </select>
+              </label>
+            </div>
+            <fieldset className="assess-fieldset">
+              <legend className="field-label">Identity registries for this plan</legend>
+              {registries.length === 0 ? (
+                <p className="p01-muted">Create an identity registry first.</p>
+              ) : (
+                registries.map((item) => (
+                  <label className="discovery-checkbox-label" key={item.id}>
+                    <input
+                      type="checkbox"
+                      data-testid={`plan-registry-${item.id}`}
+                      checked={planDraft.identity_registry_ids.includes(item.id)}
+                      onChange={(event) =>
+                        setPlanDraft((current) => ({
+                          ...current,
+                          identity_registry_ids: event.target.checked
+                            ? [...current.identity_registry_ids, item.id]
+                            : current.identity_registry_ids.filter((id) => id !== item.id),
+                        }))
+                      }
+                    />
+                    <span>
+                      {item.source_object} → {item.target_entity} · {shortHash(item.artifact_sha256)}
+                    </span>
+                  </label>
+                ))
+              )}
+            </fieldset>
+            <div className="p01-button-row">
+              <button
+                className="p01-primary-button"
+                data-testid="create-plan-button"
+                disabled={
+                  Boolean(busy) ||
+                  !writable ||
+                  !planDraft.mapping_version_id ||
+                  planDraft.identity_registry_ids.length === 0
+                }
+                onClick={submitPlan}
+              >
+                {busy === 'create-plan' ? 'Creating plan…' : 'Create relationship plan'}
+              </button>
+            </div>
+          </div>
+        </section>
       )}
 
       {loading && registries.length === 0 && plans.length === 0 ? (

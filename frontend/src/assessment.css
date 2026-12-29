@@ -1,0 +1,183 @@
+/* P08.1 shared assessment surfaces: original neutral workbench tokens */
+
+:focus-visible {
+  outline: 2px solid #264D78;
+  outline-offset: 2px;
+}
+
+.assess-subsection {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e9e4;
+}
+
+.assess-subsection h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #243a2e;
+}
+
+.p02-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 14px;
+  align-items: end;
+  margin-top: 12px;
+}
+
+.assess-fieldset {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #e2e9e4;
+  border-radius: 8px;
+  background: #fbfcfb;
+}
+
+.assess-fieldset legend {
+  padding: 0 4px;
+  margin: 0;
+}
+
+.assess-fieldset .p01-muted {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.assess-exclusion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+.assess-grow {
+  flex: 1.4;
+}
+
+.assess-metric-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 9px;
+  margin: 12px 0 6px;
+}
+
+.assess-metric {
+  display: grid;
+  gap: 4px;
+  padding: 11px 12px;
+  border: 1px solid #dfe7e1;
+  border-left: 3px solid #4C5A6A;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.assess-metric span {
+  color: #4C5A6A;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.assess-metric strong {
+  color: #172334;
+  font-size: 22px;
+}
+
+.assess-metric.ok { border-left-color: #176747; }
+.assess-metric.caution { border-left-color: #8A4B08; }
+.assess-metric.danger { border-left-color: #A32937; }
+.assess-metric.neutral { border-left-color: #4C5A6A; }
+
+.assess-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.assess-pill.ok {
+  border-color: #b9d9c6;
+  background: #eef7f1;
+  color: #176747;
+}
+
+.assess-pill.caution {
+  border-color: #ead9b7;
+  background: #fff7e9;
+  color: #8A4B08;
+}
+
+.assess-pill.danger {
+  border-color: #eccfc8;
+  background: #fff1ed;
+  color: #A32937;
+}
+
+.assess-pill.neutral {
+  border-color: #d7dfe8;
+  background: #f2f5f8;
+  color: #4C5A6A;
+}
+
+.assess-blocker-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assess-blocker-list li {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #eccfc8;
+  border-left: 4px solid #A32937;
+  border-radius: 7px;
+  background: #fff8f6;
+}
+
+.assess-blocker-list strong {
+  color: #A32937;
+  font: 700 11px Consolas, monospace;
+}
+
+.assess-blocker-list span {
+  color: #5a3330;
+  font-size: 11px;
+}
+
+.assess-limitations {
+  margin: 8px 0 12px;
+  padding-left: 18px;
+  color: #4C5A6A;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.assess-export-detail {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.assess-export-detail .p01-audit-row pre,
+.assess-subsection pre {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+  .assess-exclusion-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .assess-metric strong {
+    font-size: 19px;
+  }
+}

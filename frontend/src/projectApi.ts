@@ -144,7 +144,7 @@ export type AuditEventListResponse = {
   offset: number;
 };
 
-async function scopedRequest<T>(
+export async function scopedRequest<T>(
   subject: string,
   path: string,
   init: RequestInit = {},

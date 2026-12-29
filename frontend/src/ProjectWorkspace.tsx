@@ -4,6 +4,8 @@ import ConnectionWorkspace from './ConnectionWorkspace';
 import DependenciesWorkspace from './DependenciesWorkspace';
 import DiscoveryWorkspace from './DiscoveryWorkspace';
 import MappingWorkspace from './MappingWorkspace';
+import SimulationWorkspace from './SimulationWorkspace';
+import TransformationWorkspace from './TransformationWorkspace';
 import {
   ApiRequestError,
   archiveProject,
@@ -28,7 +30,17 @@ import {
   WorkflowRun,
 } from './projectApi';
 
-type Tab = 'overview' | 'connections' | 'discovery' | 'mapping' | 'dependencies' | 'analyses' | 'reviews' | 'audit';
+type Tab =
+  | 'overview'
+  | 'connections'
+  | 'discovery'
+  | 'mapping'
+  | 'dependencies'
+  | 'quality'
+  | 'simulation'
+  | 'analyses'
+  | 'reviews'
+  | 'audit';
 
 const DEV_IDENTITIES = [
   { subject: 'dev.analyst.alpha', label: 'Analyst · Alpha tenant' },
@@ -46,7 +58,9 @@ const TAB_LABELS: Record<Tab, string> = {
   connections: 'Connections',
   discovery: 'Discovery',
   mapping: 'Mapping',
-  dependencies: 'Dependencies',
+  dependencies: 'Relationships',
+  quality: 'Quality & transformation',
+  simulation: 'Simulation & review',
   analyses: 'Analyses',
   reviews: 'Drafts & reviews',
   audit: 'Project audit',
@@ -219,7 +233,18 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
     me?.membership_role === 'REVIEWER' && grantRole === 'REVIEWER' && isActive;
   const canLifecycle = me?.membership_role === 'ADMIN' && grantRole === 'ADMIN';
   const tabs: Tab[] = hasAccess
-    ? ['overview', 'connections', 'discovery', 'mapping', 'dependencies', 'analyses', 'reviews', 'audit']
+    ? [
+        'overview',
+        'connections',
+        'discovery',
+        'mapping',
+        'dependencies',
+        'quality',
+        'simulation',
+        'analyses',
+        'reviews',
+        'audit',
+      ]
     : [];
 
   const refreshProject = () => setProjectRefreshToken((value) => value + 1);
@@ -373,10 +398,90 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
     }
   };
 
+  const nextAction = (): { tab: Tab | null; title: string; detail: string } => {
+    if (!selectedProject) return { tab: null, title: 'Select a project', detail: 'Choose a project from the sidebar.' };
+    if (selectedProject.status === 'ARCHIVED') {
+      return {
+        tab: null,
+        title: 'Project archived — evidence is read-only',
+        detail: 'Existing evidence stays readable. Reopen the project to create new work.',
+      };
+    }
+    if (canAnalyze) {
+      if (summary && summary.workflow_run_count === 0) {
+        return {
+          tab: 'analyses',
+          title: 'Run the sample analysis',
+          detail: 'Start with a sample schema input on the Analyses tab.',
+        };
+      }
+      if (summary && summary.mapping_draft_count === 0) {
+        return {
+          tab: 'analyses',
+          title: 'Create a mapping draft',
+          detail: 'Create a draft from an analysis, then submit it for independent review.',
+        };
+      }
+      if (summary && summary.pending_draft_count > 0) {
+        return {
+          tab: 'reviews',
+          title: 'Submit your draft for review',
+          detail: 'A draft is waiting for submission. A reviewer cannot decide it before submission.',
+        };
+      }
+      return {
+        tab: 'simulation',
+        title: 'Continue the assessment',
+        detail:
+          'Check Connections, Discover, Mapping, Relationships and Quality & transformation, then create a zero-write simulation for reviewer signoff.',
+      };
+    }
+    if (canReview) {
+      if (summary && summary.pending_draft_count > 0) {
+        return {
+          tab: 'reviews',
+          title: 'Review submitted mapping drafts',
+          detail: 'Inspect evidence and record an independent decision against the exact artifact.',
+        };
+      }
+      return {
+        tab: 'simulation',
+        title: 'Review simulation packages',
+        detail:
+          'Inspect readiness and blockers, decide proposed exclusions, sign off or return, then create an export package.',
+      };
+    }
+    return {
+      tab: null,
+      title: 'Read-only access',
+      detail:
+        'Your role and grant allow scoped reads only. Reviewer decisions and analyst work require the matching membership and project grant.',
+    };
+  };
+
   const renderOverview = () => {
     if (!selectedProject || !summary || !me) return null;
+    const next = nextAction();
     return (
       <div className="p01-overview-grid">
+        <section className="p01-card p01-metrics-card" data-testid="next-action-card">
+          <div className="p01-card-heading">
+            <div>
+              <span className="eyebrow">WHAT CAN I DO NEXT</span>
+              <h2>{next.title}</h2>
+            </div>
+            {next.tab && (
+              <button
+                className="p01-primary-button"
+                data-testid="next-action-button"
+                onClick={() => setTab(next.tab as Tab)}
+              >
+                Open {TAB_LABELS[next.tab]}
+              </button>
+            )}
+          </div>
+          <p className="p01-copy">{next.detail}</p>
+        </section>
         <section className="p01-card p01-metrics-card">
           <div className="p01-card-heading">
             <div>
@@ -413,7 +518,11 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
             <Capability label="Read project summary, evidence and audit" allowed={hasAccess} />
             <Capability label="Run advisory analysis and create drafts" allowed={Boolean(canAnalyze)} />
             <Capability
-              label="Approve or reject another user's draft"
+              label="Create identity registries, transformation previews and zero-write simulations"
+              allowed={Boolean(canAnalyze)}
+            />
+            <Capability
+              label="Approve or reject another user's draft, exclusions, simulation signoff and export"
               allowed={Boolean(canReview)}
             />
             <Capability label="Archive or reopen project" allowed={Boolean(canLifecycle)} />
@@ -1052,6 +1161,23 @@ function ProjectWorkspace({ onOpenLegacy }: { onOpenLegacy: () => void }) {
                       subject={subject}
                       projectId={selectedProject.id}
                       canManage={Boolean(canAnalyze)}
+                      projectActive={isActive}
+                    />
+                  )}
+                  {tab === 'quality' && selectedProject && (
+                    <TransformationWorkspace
+                      subject={subject}
+                      projectId={selectedProject.id}
+                      canManage={Boolean(canAnalyze)}
+                      projectActive={isActive}
+                    />
+                  )}
+                  {tab === 'simulation' && selectedProject && (
+                    <SimulationWorkspace
+                      subject={subject}
+                      projectId={selectedProject.id}
+                      canManage={Boolean(canAnalyze)}
+                      canReview={Boolean(canReview)}
                       projectActive={isActive}
                     />
                   )}
