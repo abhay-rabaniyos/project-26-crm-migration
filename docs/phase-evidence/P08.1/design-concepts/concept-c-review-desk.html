@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept C — Review Desk</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 1280px; min-height: 820px; display: flex; flex-direction: column; background: #f6f4ef; color: #262b2d; font: 14px/1.45 "Segoe UI", Arial, sans-serif; }
+  .concept-note { background: #2d2b26; color: #e9e3d6; padding: 8px 24px; font-size: 12px; display: flex; justify-content: space-between; }
+  .concept-note strong { color: #f1c179; }
+  .top { height: 58px; background: #fff; border-bottom: 1px solid #ddd8cb; display: flex; align-items: center; padding: 0 22px; gap: 16px; flex: 0 0 58px; }
+  .brand { font-weight: 800; font-size: 16px; letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
+  .brand i { width: 25px; height: 25px; border-radius: 7px; background: #385e54; display: inline-block; }
+  .crumb { color: #6e7873; font-size: 13px; margin-left: 8px; }
+  .crumb strong { color: #29322e; }
+  .grow { flex: 1; }
+  .pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .pill.green { background: #e5f0ea; color: #295b42; }
+  .pill.amber { background: #fbefd8; color: #7e4e0e; }
+  .pill.red { background: #f9e4e0; color: #8d3024; }
+  .pill.gray { background: #eef0ef; color: #58615d; }
+  .workspace { flex: 1; display: grid; grid-template-columns: 360px minmax(0,1fr); min-height: 0; align-items: start; }
+  .queue { background: #fbfaf7; border-right: 1px solid #dfdbcf; display: flex; flex-direction: column; min-height: 0; }
+  .queue-head { padding: 16px 18px 10px; border-bottom: 1px solid #e8e4d9; }
+  .queue-head h1 { font-size: 17px; margin: 0 0 3px; letter-spacing: -.01em; }
+  .queue-head p { margin: 0; color: #727c77; font-size: 12px; }
+  .filters { display: flex; gap: 6px; margin-top: 11px; }
+  .filter { border: 1px solid #d9d4c7; border-radius: 7px; padding: 4px 9px; font-size: 12px; background: #fff; color: #59645f; }
+  .filter.on { background: #2d4a42; color: #fff; border-color: #2d4a42; }
+  .items { overflow: auto; padding: 8px 8px 14px; }
+  .item { padding: 12px 11px; border-radius: 9px; border: 1px solid transparent; margin-bottom: 4px; }
+  .item.on { background: #fff; border-color: #cfc9b8; box-shadow: 0 1px 2px rgba(40,35,20,.05); }
+  .item .row1 { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+  .item strong { font-size: 13px; }
+  .item .where { color: #747e79; font-size: 12px; }
+  .item .why { color: #8c3d30; font-size: 12px; margin-top: 5px; }
+  .item .why.ok { color: #5e6e67; }
+  .item .time { color: #8d958f; font-size: 11px; white-space: nowrap; }
+  .group-label { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #8d948e; padding: 10px 10px 4px; }
+  .inspector { overflow: visible; padding: 20px 26px 30px; background: #f6f4ef; min-width: 0; }
+  .ins-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .ins-top h2 { margin: 4px 0 3px; font-size: 21px; letter-spacing: -.02em; }
+  .ins-top p { margin: 0; color: #68736e; }
+  .eyebrow { font-size: 10.5px; letter-spacing: .1em; color: #7d8781; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,.9fr); gap: 16px; }
+  .card { background: #fff; border: 1px solid #ddd8cb; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; min-width: 0; }
+  .card h3 { margin: 0 0 2px; font-size: 14px; }
+  .card .hint { margin: 0 0 10px; color: #78827d; font-size: 12px; }
+  .evidence-box { background: #f1efe8; border-radius: 9px; padding: 12px 13px; }
+  .evidence-line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #e3dfd4; font-size: 13px; }
+  .evidence-line:last-child { border-bottom: 0; }
+  .evidence-line span:first-child { color: #747d78; }
+  .evidence-line strong { text-align: right; }
+  .mask { display: inline-block; letter-spacing: .04em; }
+  .callout { border-left: 3px solid #be7725; background: #fdf6e8; border-radius: 0 8px 8px 0; padding: 11px 13px; font-size: 13px; margin-top: 12px; }
+  .callout strong { display: block; margin-bottom: 2px; }
+  .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; color: #5f6964; }
+  .decision-panel { position: sticky; top: 0; }
+  .decision-panel label { display: block; font-size: 12px; font-weight: 700; color: #4e5b55; margin: 12px 0 5px; }
+  .decision-panel select, .decision-panel textarea { width: 100%; border: 1px solid #cfc9ba; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; background: #fff; color: #2b332f; }
+  .decision-panel textarea { height: 72px; resize: none; }
+  .checks { list-style: none; padding: 0; margin: 12px 0 0; }
+  .checks li { font-size: 12px; color: #5d6963; padding: 4px 0 4px 19px; position: relative; }
+  .checks li:before { content: "✓"; position: absolute; left: 0; color: #2f6a52; font-weight: 700; }
+  .decision-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn { border: 1px solid transparent; border-radius: 8px; padding: 9px 13px; font-weight: 700; font-size: 13px; cursor: default; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn.approve { background: #2d5d48; color: #fff; flex: 1; }
+  .btn.return { background: #fff; color: #7d3428; border-color: #d9b9b2; }
+  .btn:disabled { opacity: .45; }
+  .guardrail { margin-top: 12px; color: #7a837e; font-size: 11.5px; }
+  .no-exec { border-top: 1px solid #dfdbcf; padding: 10px 26px; background: #fbfaf7; font-size: 11.5px; color: #7c8580; display: flex; justify-content: space-between; flex: 0 0 auto; }
+  .tabs { display: flex; gap: 16px; border-bottom: 1px solid #e4e0d5; margin-bottom: 14px; }
+  .tabs span { padding: 0 0 8px; font-size: 13px; color: #78827d; }
+  .tabs span.on { color: #2d4a42; font-weight: 700; border-bottom: 2px solid #2d4a42; }
+</style>
+</head>
+<body>
+<div class="concept-note"><span><strong>CONCEPT C — REVIEW DESK</strong> · Static visual concept, synthetic Alpha CRM data</span><span>Split-pane triage for exceptions and reviewer decisions · No backend change</span></div>
+<div class="top">
+  <div class="brand"><i></i>Migration Workbench</div>
+  <div class="crumb">Alpha CRM Migration / <strong>Review desk</strong></div>
+  <div class="grow"></div>
+  <span class="pill amber">1 decision needs review</span>
+  <span class="pill green">REVIEWER</span>
+</div>
+<div class="workspace">
+  <aside class="queue">
+    <div class="queue-head">
+      <h1>Review queue</h1>
+      <p>One clear list of exceptions and decisions. Select an item to inspect it.</p>
+      <div class="filters"><span class="filter on">Needs attention 2</span><span class="filter">All 5</span><span class="filter">Approved</span></div>
+    </div>
+    <div class="items">
+      <div class="group-label">WAITING FOR REVIEWER</div>
+      <div class="item on">
+        <div class="row1"><strong>Exclusion for contact row 1</strong><span class="time">10:34</span></div>
+        <div class="where">CRM · Simulation with exclusion · package 226f1a4c</div>
+        <div class="why">Proposed exclusion · reviewer approval required</div>
+      </div>
+      <div class="item">
+        <div class="row1"><strong>Sign-off for CRM valid package</strong><span class="time">10:32</span></div>
+        <div class="where">CRM · Simulation · package 1592af39</div>
+        <div class="why ok">Ready for sign-off · no blockers</div>
+      </div>
+      <div class="group-label">BLOCKED FOR ANALYST</div>
+      <div class="item">
+        <div class="row1"><strong>Orphan enrolment row 3</strong><span class="time">10:37</span></div>
+        <div class="where">Academic · Simulation · package 2d66d3aa</div>
+        <div class="why">Missing parent student L99 · plan blocked</div>
+      </div>
+      <div class="item">
+        <div class="row1"><strong>Invalid contact date</strong><span class="time">10:34</span></div>
+        <div class="where">CRM · Transformation preview · run 4e9f9d3d</div>
+        <div class="why">Row 1 rejected in preview · no exclusion yet</div>
+      </div>
+      <div class="group-label">HISTORICAL</div>
+      <div class="item">
+        <div class="row1"><strong>Export 2e0a5dc8</strong><span class="time">10:35</span></div>
+        <div class="where">CRM · Restricted export · 3 rows</div>
+        <div class="why ok">Signed off and exported · immutable</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="inspector">
+    <div class="ins-top">
+      <div>
+        <div class="eyebrow">REVIEWER DECISION · EXCLUSION REQUEST</div>
+        <h2>Approve excluding contact row 1?</h2>
+        <p>Simulation created by Dev Analyst Alpha · package 226f1a4c0ad8…081dbf · 10:34</p>
+      </div>
+      <span class="pill gray">Not approved yet</span>
+    </div>
+    <div class="tabs"><span class="on">Decision</span><span>Row evidence</span><span>Accounting</span><span>Package details</span></div>
+
+    <div class="layout">
+      <div>
+        <section class="card">
+          <h3>What the analyst proposes</h3>
+          <p class="hint">Excluding a row is a risk decision. Check exactly what is removed before you approve.</p>
+          <div class="evidence-box">
+            <div class="evidence-line"><span>Source object</span><strong>crm_source_contacts</strong></div>
+            <div class="evidence-line"><span>Row</span><strong>1</strong></div>
+            <div class="evidence-line"><span>Proposed reason</span><strong>Synthetic exclusion for invalid contact date</strong></div>
+            <div class="evidence-line"><span>Rows still eligible for export</span><strong>3 of 4</strong></div>
+          </div>
+          <div class="callout"><strong>What you are approving</strong>This exact row and reason, attached to this exact package. Nothing is written to the target system. If the package changes, this approval does not carry over.</div>
+        </section>
+
+        <section class="card">
+          <h3>Evidence behind the proposal</h3>
+          <p class="hint">Server-masked evidence. Raw customer values are not shown.</p>
+          <div class="evidence-box">
+            <div class="evidence-line"><span>Row status in latest preview</span><strong>REJECTED · invalid date format</strong></div>
+            <div class="evidence-line"><span>Contact email (masked)</span><strong class="mask">a***@e*****.***</strong></div>
+            <div class="evidence-line"><span>Related account</span><strong>Accounts · row 2 · ready</strong></div>
+            <div class="evidence-line"><span>Effect on row count</span><strong>4 selected = 3 ready + 1 excluded</strong></div>
+          </div>
+          <div style="margin-top:11px;display:flex;gap:8px;flex-wrap:wrap"><span class="pill gray">No held rows</span><span class="pill gray">No unexplained rows</span><span class="pill gray">0 destination writes</span></div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card decision-panel">
+          <div class="eyebrow">RECORD YOUR DECISION</div>
+          <h3 style="margin-top:4px">Exclusion approval</h3>
+          <p class="hint">Your name and the exact package digest are stored with this decision.</p>
+          <label for="decision">Decision</label>
+          <select id="decision"><option>Approve the proposed exclusion</option><option>Return to analyst with a reason</option></select>
+          <label for="reason">Reason (required)</label>
+          <textarea id="reason" placeholder="For example: Checked row 1 and invalid date; exclusion is appropriate."></textarea>
+          <ul class="checks">
+            <li>Exact row and proposed reason are correct</li>
+            <li>No other row is excluded</li>
+            <li>Package 226f1a4c is the one I reviewed</li>
+            <li>I am an independent reviewer for this project</li>
+          </ul>
+          <div class="decision-actions"><a class="btn approve" href="#">Approve exclusion</a><a class="btn return" href="#">Return</a></div>
+          <div class="guardrail">After approval, readiness becomes <strong>Ready for sign-off</strong>. Sign-off is a separate step.</div>
+          <div style="border-top:1px solid #e7e2d6;margin-top:12px;padding-top:10px" class="mono">Package SHA-256 226f1a4c0ad87117862c0f8ebce58759778040b28537ad21815c7d6610081dbf</div>
+        </section>
+        <section class="card">
+          <div class="eyebrow">NEED THE FULL RECORD?</div>
+          <h3 style="margin-top:4px">Technical evidence</h3>
+          <p class="hint" style="margin-bottom:4px">Exclusion set digest, proposed rows, readiness rule codes, manifests and audit events stay available without crowding the decision.</p>
+          <a href="#" style="font-size:12px;color:#2d5d48;font-weight:700;text-decoration:none">Open package evidence →</a>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="no-exec"><span>Static design concept C of 3 · Synthetic data only · No execution or target write control exists · Review decision is bound to the exact package</span><span>Project 26 · Migration Workbench</span></div>
+</body>
+</html>

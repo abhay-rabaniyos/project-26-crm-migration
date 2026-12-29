@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept B — Readiness Control Room</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 1280px; background: #eef1f2; color: #1b252b; font: 14px/1.45 "Segoe UI", Arial, sans-serif; }
+  .concept-note { background: #102c35; color: #d8e7e8; padding: 8px 24px; font-size: 12px; display: flex; justify-content: space-between; letter-spacing: .02em; }
+  .concept-note strong { color: #7ad1bf; }
+  header { background: #102c35; color: #f7fbfb; padding: 0 28px; height: 60px; display: flex; align-items: center; gap: 22px; }
+  .logo { font-weight: 800; letter-spacing: -.02em; font-size: 17px; display: flex; align-items: center; gap: 9px; }
+  .logo i { width: 24px; height: 24px; border-radius: 6px; background: #37b39a; display: inline-block; }
+  nav.top { display: flex; gap: 4px; margin-left: 18px; }
+  nav.top span { padding: 7px 12px; border-radius: 7px; color: #b3c8ca; font-size: 13px; }
+  nav.top span.on { background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
+  .spacer { flex: 1; }
+  .who { font-size: 12px; color: #b3c8ca; text-align: right; }
+  .who strong { display: block; color: #fff; font-size: 13px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 22px 26px 28px; }
+  .title-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+  h1 { margin: 0 0 3px; font-size: 24px; letter-spacing: -.02em; }
+  h2 { margin: 0 0 3px; font-size: 16px; letter-spacing: -.01em; }
+  h3 { margin: 0; font-size: 14px; }
+  .muted { color: #64747a; margin: 0; }
+  .actions { display: flex; gap: 8px; }
+  .btn { border: 1px solid #c8d2d4; background: #fff; border-radius: 8px; padding: 8px 12px; font-weight: 600; font-size: 13px; color: #23414a; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .btn.primary { background: #157a68; border-color: #157a68; color: #fff; }
+  .btn.warn { background: #b46916; border-color: #b46916; color: #fff; }
+  .hero-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .card { background: #fff; border: 1px solid #d8e0e1; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 0 rgba(16,44,53,.03); }
+  .readiness { grid-column: span 1; background: #143842; color: #fff; border: 0; position: relative; overflow: hidden; }
+  .readiness .kicker { color: #93b4b9; font-size: 11px; letter-spacing: .1em; font-weight: 700; }
+  .readiness .state { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 6px 0 2px; line-height: 1.15; color: #ffd28c; }
+  .readiness p { color: #c7dddf; margin: 6px 0 14px; max-width: 330px; font-size: 13px; }
+  .readiness .split { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; border-top: 1px solid rgba(255,255,255,.16); padding-top: 12px; }
+  .readiness .split div strong { display: block; font-size: 19px; }
+  .readiness .split div span { font-size: 11px; color: #9ebfc3; }
+  .stat-card .big { font-size: 32px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin: 7px 0 2px; }
+  .stat-card .sub { font-size: 12px; color: #6c7c81; }
+  .stat-card.red .big { color: #a33c2e; }
+  .stat-card.amber .big { color: #986013; }
+  .stat-card.teal .big { color: #157a68; }
+  .progress { height: 7px; background: #e4ecec; border-radius: 99px; margin: 11px 0 5px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: #157a68; }
+  .main-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .chip { display: inline-flex; padding: 2px 8px; align-items: center; border-radius: 99px; background: #eaf0f1; color: #46585e; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+  .chip.red { background: #fbe8e4; color: #973528; }
+  .chip.amber { background: #fcf0dc; color: #82530f; }
+  .chip.green { background: #e1f1ed; color: #135e51; }
+  .blocker { border: 1px solid #eadfd3; border-left: 4px solid #c17a23; border-radius: 9px; padding: 13px 14px; display: flex; gap: 12px; margin-bottom: 10px; background: #fffdf9; }
+  .blocker.high { border-left-color: #b84434; background: #fffbfa; border-color: #efdbd7; }
+  .blocker .icon { width: 26px; height: 26px; border-radius: 50%; background: #f7e8d7; color: #985d12; display: grid; place-items: center; font-weight: 800; flex: 0 0 26px; }
+  .blocker.high .icon { background: #f8e2de; color: #9c3325; }
+  .blocker h3 { margin-bottom: 2px; }
+  .blocker p { margin: 0 0 7px; color: #5e6e73; font-size: 13px; }
+  .blocker .foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .blocker .foot a { font-size: 12px; color: #0d6a5c; font-weight: 700; text-decoration: none; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 10.5px; letter-spacing: .07em; color: #738389; padding: 0 0 8px; border-bottom: 1px solid #e6ecec; }
+  td { padding: 10px 0; border-bottom: 1px solid #edf1f1; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td .small { font-size: 12px; color: #718187; }
+  .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; }
+  .decision { display: flex; gap: 11px; padding: 12px 0; border-top: 1px solid #e9eeee; }
+  .decision:first-of-type { border-top: 0; padding-top: 2px; }
+  .decision .bullet { width: 8px; height: 8px; border-radius: 50%; background: #c17a23; margin-top: 6px; flex: 0 0 8px; }
+  .decision strong { display: block; }
+  .decision p { margin: 1px 0 6px; font-size: 12px; color: #6a7a80; }
+  .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 8px; }
+  .stage { border: 1px solid #e1e8e9; border-radius: 9px; padding: 11px 12px; background: #fbfcfc; }
+  .stage .top { display: flex; justify-content: space-between; font-size: 11px; color: #7b8a8f; margin-bottom: 5px; }
+  .stage strong { display: block; font-size: 13px; }
+  .stage .meta { font-size: 11.5px; color: #6e7e83; margin-top: 3px; }
+  .stage.active { border-color: #8abdb4; background: #f1faf8; }
+  .footer { text-align: center; color: #839297; font-size: 11px; padding: 18px 0 26px; }
+  .wave { position: absolute; right: -40px; bottom: -55px; width: 190px; height: 190px; border-radius: 50%; border: 26px solid rgba(55,179,154,.12); }
+</style>
+</head>
+<body>
+<div class="concept-note"><span><strong>CONCEPT B — READINESS CONTROL ROOM</strong> · Static visual concept, synthetic Alpha CRM data</span><span>Evidence-first overview · No backend change · No execution control</span></div>
+<header>
+  <div class="logo"><i></i>Migration Workbench</div>
+  <nav class="top"><span class="on">Control room</span><span>Map and relate</span><span>Test rules</span><span>Simulations</span><span>Evidence</span></nav>
+  <div class="spacer"></div>
+  <div class="who"><strong>Dev Reviewer Alpha</strong>Reviewer · Alpha tenant</div>
+</header>
+<div class="wrap">
+  <div class="title-row">
+    <div><h1>Alpha CRM Migration</h1><p class="muted">Project lead and reviewer view · last updated 10:38 · synthetic development data</p></div>
+    <div class="actions"><a class="btn" href="#">View audit trail</a><a class="btn primary" href="#">Open review queue</a></div>
+  </div>
+
+  <div class="hero-grid">
+    <section class="card readiness">
+      <div class="wave"></div>
+      <div class="kicker">READINESS FOR THIS PACKAGE</div>
+      <div class="state">Blocked — needs 2 decisions</div>
+      <p>The latest CRM simulation is counted and reconciled. Resolve the two items below before you ask for sign-off or export.</p>
+      <div class="split"><div><strong>3 / 4</strong><span>rows ready</span></div><div><strong>0</strong><span>unexplained</span></div><div><strong>0</strong><span>writes to target</span></div></div>
+    </section>
+    <section class="card stat-card red">
+      <div class="muted" style="font-size:12px">OPEN BLOCKERS</div>
+      <div class="big">2</div>
+      <div class="sub">1 waiting for reviewer · 1 unresolved relationship in an older package</div>
+      <div class="progress"><i style="width:66%;background:#b84434"></i></div>
+      <div class="sub">Latest package SHA-256 <span class="mono">226f1a4c…081dbf</span></div>
+    </section>
+    <section class="card stat-card teal">
+      <div class="muted" style="font-size:12px">ROWS ACCOUNTED FOR</div>
+      <div class="big">4 = 3 + 1</div>
+      <div class="sub">Selected rows = ready rows + excluded rows. No held, rejected or unexplained rows.</div>
+      <div class="progress"><i style="width:75%"></i></div>
+      <div class="sub">Only ready rows can enter an export package.</div>
+    </section>
+  </div>
+
+  <div class="main-grid">
+    <section class="card">
+      <div class="card-head"><div><h2>What needs attention</h2><p class="muted">Each item says what is wrong, why it blocks, and where to go next.</p></div><span class="chip amber">1 older / 1 current</span></div>
+      <div class="blocker">
+        <div class="icon">!</div>
+        <div>
+          <h3>Approve the proposed exclusion for 1 contact row</h3>
+          <p>Simulation <strong>ccdc35b6</strong> proposes to exclude <strong>crm_source_contacts · row 1</strong> for “Synthetic exclusion for invalid contact date”. Readiness stays blocked until a reviewer approves the exact exclusion set.</p>
+          <div class="foot"><span class="chip amber">EXCLUSION_APPROVAL_REQUIRED</span><span class="chip">Needs REVIEWER</span><a href="#">Open exclusive review →</a></div>
+        </div>
+      </div>
+      <div class="blocker high">
+        <div class="icon">×</div>
+        <div>
+          <h3>Fix 1 unresolved relationship for enrolment row 3</h3>
+          <p>The latest package includes enrolment row 3, which refers to a student that does not exist in the source snapshot. The relationship plan is blocked until the missing parent is imported or a proper exclusion is proposed.</p>
+          <div class="foot"><span class="chip red">UNRESOLVED_RELATIONSHIP</span><span class="chip">Needs ANALYST</span><a href="#">Open relationship plan →</a></div>
+        </div>
+      </div>
+      <div style="border-top:1px solid #e9eeee;margin-top:14px;padding-top:13px">
+        <div class="card-head" style="margin-bottom:8px"><div><h3>Stage progress</h3></div><span class="chip">5 stages</span></div>
+        <div class="pipeline">
+          <div class="stage"><div class="top"><span>01</span><span>✓</span></div><strong>Shape source</strong><div class="meta">4 source objects</div></div>
+          <div class="stage"><div class="top"><span>02</span><span>✓</span></div><strong>Map and relate</strong><div class="meta">Mapping v2</div></div>
+          <div class="stage"><div class="top"><span>03</span><span>✓</span></div><strong>Test rules</strong><div class="meta">4 rows previewed</div></div>
+          <div class="stage active"><div class="top"><span>04</span><span>●</span></div><strong>Simulate</strong><div class="meta">2 packages need attention</div></div>
+          <div class="stage"><div class="top"><span>05</span><span>—</span></div><strong>Review and export</strong><div class="meta">Locked until ready</div></div>
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <section class="card" style="margin-bottom:14px">
+        <div class="card-head"><div><h2>Decisions waiting</h2><p class="muted">Reviewer action queue · 1 open</p></div><span class="chip amber">1</span></div>
+        <div class="decision"><span class="bullet"></span><div><strong>Approve exclusion set</strong><p>Contact row 1 · package ccdc35b6 · proposed by analyst</p><div><span class="chip">Exact digest required</span> <span class="chip">Reason required</span></div></div></div>
+        <div class="decision"><span class="bullet" style="background:#95a5a9"></span><div><strong>Independent sign-off</strong><p>Locked until exclusion decision is recorded and readiness is READY_FOR_APPROVAL.</p><div><span class="chip">Not available yet</span></div></div></div>
+        <div class="decision"><span class="bullet" style="background:#95a5a9"></span><div><strong>Restricted export</strong><p>Available to reviewers only after sign-off.</p><div><span class="chip">Reviewer only</span></div></div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h2>Recent runs</h2><p class="muted">Latest first · all immutable</p></div><a href="#" class="mono" style="color:#0d6a5c">See all</a></div>
+        <table>
+          <thead><tr><th>PACKAGE</th><th>RESULT</th><th>ROWS</th></tr></thead>
+          <tbody>
+            <tr><td><strong>10:37 · academic orphan</strong><div class="small">2d66d3aa…eac1ba</div></td><td><span class="chip red">Blocked</span></td><td>5</td></tr>
+            <tr><td><strong>10:34 · CRM with exclusion</strong><div class="small">226f1a4c…081dbf</div></td><td><span class="chip amber">Needs reviewer</span></td><td>4</td></tr>
+            <tr><td><strong>10:32 · CRM valid</strong><div class="small">1592af39…157094</div></td><td><span class="chip green">Ready for review</span></td><td>4</td></tr>
+          </tbody>
+        </table>
+        <div style="border-top:1px solid #e9eeee;margin-top:10px;padding-top:10px" class="small">Technical rule codes, digests, manifests and limitations stay inside <a href="#" style="color:#0d6a5c">Evidence and technical details →</a></div>
+      </section>
+    </div>
+  </div>
+  <p class="footer">Static design concept B of 3 · Synthetic data only · Readiness is a review recommendation, not execution authorization · No execution control.</p>
+</div>
+</body>
+</html>
