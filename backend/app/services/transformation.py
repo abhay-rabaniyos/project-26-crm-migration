@@ -129,6 +129,7 @@ def create_transformation_run(
     transform_parameters: dict[str, Any] | None = None,
     enum_lookups: dict[str, Any] | None = None,
     excluded_rows: list[dict[str, Any]] | None = None,
+    relationship_plan: dict[str, Any] | None = None,
     correlation_id: str | None = None,
 ) -> dict[str, Any]:
     require_project_access(
@@ -162,6 +163,7 @@ def create_transformation_run(
         transform_parameters=transform_parameters or {},
         enum_lookups=enum_lookups or {},
         excluded_rows=excluded_rows or [],
+        relationship_plan=relationship_plan,
     )
 
     with db.transaction():

@@ -29,9 +29,11 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "0008_p05_semantic_approval",
         "0009_p05_approval_decision_consistency",
                     "0010_p06_identity_dependencies",
-            "0011_p07_transformation",
-        ]
+        "0011_p07_transformation",
+        "0012_p08_simulation",
+    ]
     assert [row["status"] for row in first] == [
+        "applied",
         "applied",
         "applied",
         "applied",
@@ -91,6 +93,13 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "identity_entries",
         "relationship_plans",
         "identity_exceptions",
+    } <= tables
+    assert {
+        "transformation_runs",
+        "transformation_exceptions",
+        "simulation_runs",
+        "simulation_signoffs",
+        "simulation_exports",
     } <= tables
     for constraint in (
         "projects_tenant_external_id_key",
@@ -162,10 +171,20 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "identity_entries_require_active_project",
         "relationship_plans_require_active_project",
         "identity_exceptions_require_active_project",
+        "simulation_runs_immutable",
+        "simulation_signoffs_immutable",
+        "simulation_exports_immutable",
+        "simulation_signoffs_require_independent_reviewer",
+        "simulation_runs_require_active_project",
+        "simulation_signoffs_require_active_project",
+        "simulation_exports_require_active_project",
+        "transformation_runs_immutable",
+        "transformation_exceptions_immutable",
     } <= triggers
 
     second = apply_migrations(url)
     assert [row["status"] for row in second] == [
+        "skipped",
         "skipped",
         "skipped",
         "skipped",
@@ -207,7 +226,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 11
+    assert count == 12
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):
