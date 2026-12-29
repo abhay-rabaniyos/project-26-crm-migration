@@ -1,0 +1,44 @@
+{
+  "crm_valid": {
+    "domain": "crm",
+    "suffix": "valid-1",
+    "project_id": "20000000-0000-4000-8000-000000000001",
+    "mapping_version_id": "2adefdda-163e-4c3f-a20a-4a7596f926b2",
+    "mapping_artifact_sha256": "52bc18b5c14aa68d8603823ca02f4c3b3c67ee82c2e7b82d9f155faf888a349e",
+    "source_snapshot_id": "db8343d8-df77-4d14-b285-31d9530b16ef",
+    "source_schema_snapshot_id": "b91674bb-e2e9-40c6-b9bf-5daf2b3177fa",
+    "target_schema_snapshot_id": "f2bd00e3-5b0e-4fb3-be52-3832338e4549",
+    "source_objects": [
+      "crm_source_accounts",
+      "crm_source_contacts"
+    ]
+  },
+  "crm_invalid": {
+    "domain": "crm",
+    "suffix": "invalid-1",
+    "project_id": "20000000-0000-4000-8000-000000000001",
+    "mapping_version_id": "fb725bcd-baed-4b91-9937-7548e5a6790e",
+    "mapping_artifact_sha256": "433b9de41bfcc8eb7a8370c9fd08a63146655193000f9ea5c5cc455baa28b050",
+    "source_snapshot_id": "e2e5ef9a-2f63-41c8-ba73-c5065eb615fd",
+    "source_schema_snapshot_id": "a4bea8a9-cf8c-4cee-bffb-30458bfa83b3",
+    "target_schema_snapshot_id": "8abcd6a9-2e0a-4234-86cf-5ce3f6703987",
+    "source_objects": [
+      "crm_source_accounts",
+      "crm_source_contacts"
+    ]
+  },
+  "academic_blocked": {
+    "domain": "academic",
+    "suffix": "blocked-1",
+    "project_id": "20000000-0000-4000-8000-000000000001",
+    "mapping_version_id": "45048733-8636-444d-a229-f1af606e6887",
+    "mapping_artifact_sha256": "7a8230a5efc49cba9c04079b85fa7ee01234d18d62110ad05fa4f0f909566e09",
+    "source_snapshot_id": "4bf94ffd-faa0-4c76-ab5f-f6304bb8213d",
+    "source_schema_snapshot_id": "7a1bd188-c34c-42b8-969f-46729ce47e76",
+    "target_schema_snapshot_id": "7454ce9e-0ab8-4d4d-8ea3-53a4cfbba109",
+    "source_objects": [
+      "academic_source_enrolments",
+      "academic_source_students"
+    ]
+  }
+}
