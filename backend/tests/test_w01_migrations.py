@@ -31,8 +31,10 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
                     "0010_p06_identity_dependencies",
         "0011_p07_transformation",
         "0012_p08_simulation",
+        "0013_p08_exclusion_approval",
     ]
     assert [row["status"] for row in first] == [
+        "applied",
         "applied",
         "applied",
         "applied",
@@ -99,6 +101,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "transformation_exceptions",
         "simulation_runs",
         "simulation_signoffs",
+        "simulation_exclusion_approvals",
         "simulation_exports",
     } <= tables
     for constraint in (
@@ -173,6 +176,9 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
         "identity_exceptions_require_active_project",
         "simulation_runs_immutable",
         "simulation_signoffs_immutable",
+        "simulation_exclusion_approvals_immutable",
+        "simulation_exclusion_approvals_require_independent_reviewer",
+        "simulation_exclusion_approvals_require_active_project",
         "simulation_exports_immutable",
         "simulation_signoffs_require_independent_reviewer",
         "simulation_runs_require_active_project",
@@ -184,6 +190,7 @@ def test_clean_database_migration_creates_schema_and_constraints(database_factor
 
     second = apply_migrations(url)
     assert [row["status"] for row in second] == [
+        "skipped",
         "skipped",
         "skipped",
         "skipped",
@@ -226,7 +233,7 @@ def test_changed_migration_is_rejected_on_reapplication(database_factory, tmp_pa
 
     with psycopg.connect(url) as connection:
         count = connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 12
+    assert count == 13
 
 
 def test_applied_migration_missing_from_files_is_rejected(database_factory, tmp_path):

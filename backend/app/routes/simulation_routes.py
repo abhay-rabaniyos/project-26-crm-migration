@@ -37,6 +37,15 @@ class SignoffRequest(BaseModel):
     expected_package_sha256: str = Field(min_length=64, max_length=64)
 
 
+class ExclusionApprovalRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    decision: str = Field(min_length=1, max_length=20)
+    reason: str | None = Field(default=None, max_length=500)
+    expected_package_sha256: str = Field(min_length=64, max_length=64)
+    expected_exclusion_set_sha256: str = Field(min_length=64, max_length=64)
+
+
 class ExportRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -137,6 +146,32 @@ def record_signoff(
             decision=payload.decision,
             reason=payload.reason,
             expected_package_sha256=payload.expected_package_sha256,
+            correlation_id=_correlation_id(request),
+        )
+
+
+@router.post(
+    "/projects/{project_id}/simulations/{simulation_id}/exclusion-approvals",
+    status_code=201,
+)
+def record_exclusion_approval(
+    project_id: UUID,
+    simulation_id: UUID,
+    payload: ExclusionApprovalRequest,
+    request: Request,
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> dict[str, Any]:
+    scope, settings = context
+    with _connection(settings) as db:
+        return simulation_service.record_exclusion_approval(
+            db,
+            scope,
+            project_id,
+            simulation_id,
+            decision=payload.decision,
+            reason=payload.reason,
+            expected_package_sha256=payload.expected_package_sha256,
+            expected_exclusion_set_sha256=payload.expected_exclusion_set_sha256,
             correlation_id=_correlation_id(request),
         )
 

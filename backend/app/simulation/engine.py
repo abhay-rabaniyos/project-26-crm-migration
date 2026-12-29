@@ -27,8 +27,14 @@ KNOWN_LIMITATIONS = [
     "Destination composite constraints and full constraint coverage remain registered under GAP-P07-05.",
     "Synthetic fixtures only. No real customer data or production qualification is authorized.",
     "Transformation UI/UX remains deferred under GAP-P07-08; P08 introduces backend APIs only.",
-    "Performance and scalability qualification is deferred under GAP-P07-09.",
-    "Sensitive transformation evidence masking remains provisional under GAP-P07-10.",
+    "Performance and scalability qualification is deferred under GAP-P07-09 and GAP-P08-01.",
+    "Sensitive transformation evidence masking remains provisional under GAP-P07-10; source-key masking before real customer data is registered under GAP-P08-04.",
+    "Proposed exclusions require an independent reviewer approval bound to the exact package, rows and reasons before readiness; unapproved proposals block readiness.",
+    "Atomic readiness locking during signoff/export is registered under GAP-P08-03.",
+    "Source snapshot row-integrity re-verification before execution is registered under GAP-P08-05.",
+    "Simulation engine version invalidation is registered under GAP-P08-06.",
+    "Exact approval and identity-registry binding before execution is registered under GAP-P08-07.",
+    "Export retention, encryption and distribution policy is registered under GAP-P08-02.",
 ]
 
 

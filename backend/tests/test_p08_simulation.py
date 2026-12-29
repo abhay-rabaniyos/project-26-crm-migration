@@ -724,6 +724,42 @@ def test_v08_01_v08_03_v08_05_end_to_end_ready_export_for_crm_and_second_domain(
         )
         assert exports.status_code == 200
         assert exports.json()["total"] == 1
+
+        # RF-P08-02: export listing and retrieval are reviewer-only too.
+        analyst_list = client.get(
+            f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exports",
+            headers={HEADER: ALPHA_ANALYST},
+        )
+        assert analyst_list.status_code == 403
+        assert analyst_list.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+        analyst_get = client.get(
+            f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exports/{export['id']}",
+            headers={HEADER: ALPHA_ANALYST},
+        )
+        assert analyst_get.status_code == 403
+        assert analyst_get.json()["error"]["code"] == "ROLE_NOT_ALLOWED"
+        reviewer_get = client.get(
+            f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exports/{export['id']}",
+            headers={HEADER: ALPHA_REVIEWER},
+        )
+        assert reviewer_get.status_code == 200
+        assert reviewer_get.json()["export_sha256"] == export["export_sha256"]
+        beta_list = client.get(
+            f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exports",
+            headers={HEADER: BETA_ANALYST},
+        )
+        assert beta_list.status_code in (403, 404)
+        with psycopg.connect(seeded_database_url) as db:
+            denied_audit = db.execute(
+                "SELECT count(*) FROM audit_events WHERE action = 'PROJECT_ACTION_DENIED' "
+                "AND metadata->>'attempted_action' = 'SIMULATION_EXPORT_READ'"
+                "AND metadata->>'reason_code' = 'ROLE_NOT_ALLOWED'"
+            ).fetchone()[0]
+            read_audit = db.execute(
+                "SELECT count(*) FROM audit_events WHERE action = 'SIMULATION_EXPORT_READ'"
+            ).fetchone()[0]
+        assert denied_audit >= 1
+        assert read_audit >= 1
         execute = client.post(
             f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/execute",
             headers={HEADER: ALPHA_REVIEWER},
@@ -832,7 +868,9 @@ def test_v08_02_invalid_row_blocks_until_approved_exclusion(monkeypatch, seeded_
     )
     assert excluded.status_code == 201, excluded.text
     excluded_body = excluded.json()
-    assert excluded_body["status"] == "READY_FOR_APPROVAL", excluded_body["readiness"]
+    # RF-P08-01: a proposed exclusion alone must not satisfy readiness.
+    assert excluded_body["status"] == "BLOCKED", excluded_body["readiness"]
+    assert "EXCLUSION_APPROVAL_REQUIRED" in excluded_body["readiness"]["blocker_codes"]
     assert excluded_body["accounting"]["excluded"] == 1
     assert excluded_body["accounting"]["rejected"] == 0
     assert excluded_body["accounting"]["reconciled"] is True
@@ -841,6 +879,88 @@ def test_v08_02_invalid_row_blocks_until_approved_exclusion(monkeypatch, seeded_
         excluded_body["exclusions"][0]["source_row_index"] == 1
         and "Approved synthetic exclusion" in (excluded_body["exclusions"][0]["reason"] or "")
     )
+    exclusion_state = excluded_body["exclusion_approval"]
+    assert exclusion_state["status"] == "NOT_SUBMITTED"
+    assert exclusion_state["approved"] is False
+    assert exclusion_state["required"] is True
+    assert len(exclusion_state["exclusion_set_sha256"]) == 64
+    # Signoff is blocked until the reviewer approves the exact exclusion set.
+    blocked_signoff = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{excluded_body['id']}/signoffs",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "proposed exclusion must not satisfy readiness",
+            "expected_package_sha256": excluded_body["package_sha256"],
+        },
+    )
+    assert blocked_signoff.status_code == 409
+    assert blocked_signoff.json()["error"]["code"] == "SIMULATION_NOT_READY"
+    # Analyst cannot approve exclusions.
+    analyst_approval = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{excluded_body['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_ANALYST},
+        json={
+            "decision": "APPROVED",
+            "reason": "analyst cannot approve own proposals",
+            "expected_package_sha256": excluded_body["package_sha256"],
+            "expected_exclusion_set_sha256": exclusion_state["exclusion_set_sha256"],
+        },
+    )
+    assert analyst_approval.status_code == 403
+    # Wrong exclusion set digest or package digest is rejected.
+    wrong_set = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{excluded_body['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "wrong set digest",
+            "expected_package_sha256": excluded_body["package_sha256"],
+            "expected_exclusion_set_sha256": "0" * 64,
+        },
+    )
+    assert wrong_set.status_code == 409
+    assert wrong_set.json()["error"]["code"] == "EXCLUSION_SET_MISMATCH"
+    wrong_package = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{excluded_body['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "wrong package digest",
+            "expected_package_sha256": "1" * 64,
+            "expected_exclusion_set_sha256": exclusion_state["exclusion_set_sha256"],
+        },
+    )
+    assert wrong_package.status_code == 409
+    assert wrong_package.json()["error"]["code"] == "PACKAGE_CHECKSUM_MISMATCH"
+    # Reviewer approval bound to the exact package and exclusion set unblocks readiness.
+    approval = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{excluded_body['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "P08 synthetic exclusion approval",
+            "expected_package_sha256": excluded_body["package_sha256"],
+            "expected_exclusion_set_sha256": exclusion_state["exclusion_set_sha256"],
+        },
+    )
+    assert approval.status_code == 201, approval.text
+    approval_body = approval.json()
+    assert approval_body["status"] == "APPROVED_VALID"
+    assert approval_body["approved"] is True
+    assert approval_body["valid"] is True
+    assert approval_body["approval"]["package_sha256"] == excluded_body["package_sha256"]
+    assert approval_body["approval"]["exclusion_set_sha256"] == exclusion_state["exclusion_set_sha256"]
+    assert approval_body["approval"]["exclusions"][0]["reason"] == (
+        excluded_body["exclusions"][0]["reason"]
+    )
+    readiness = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{excluded_body['id']}/readiness",
+        headers={HEADER: ALPHA_REVIEWER},
+    )
+    assert readiness.status_code == 200
+    assert readiness.json()["status"] == "READY_FOR_APPROVAL", readiness.json()
+    assert readiness.json()["exclusion_approval"]["status"] == "APPROVED_VALID"
     # Only eligible transformed rows can be exported.
     assert all(
         not (
@@ -849,6 +969,146 @@ def test_v08_02_invalid_row_blocks_until_approved_exclusion(monkeypatch, seeded_
         )
         for row in excluded_body["manifest"]["row_manifest"]
     )
+    signoff, export = _signoff_and_export(excluded_body)
+    assert signoff["signoff_status"] == "SIGNED_OFF_VALID"
+    assert export["row_count"] == excluded_body["accounting"]["transformed"]
+    assert export["export_manifest"]["exclusion_approval"]["status"] == "APPROVED_VALID", export["export_manifest"]
+
+
+def test_rf_p08_01_returned_exclusion_approval_blocks_and_approval_is_immutable(
+    monkeypatch, seeded_database_url
+):
+    fixture = _create_fixture(
+        monkeypatch,
+        seeded_database_url,
+        domain="crm",
+        suffix="exclusion-returned",
+        overrides={
+            "crm_source_contacts": [
+                {
+                    "contact_id": "C01",
+                    "account_id": "A01",
+                    "email": "alpha@example.test",
+                    "created_on": "not-a-date",
+                },
+                {
+                    "contact_id": "C02",
+                    "account_id": "A02",
+                    "email": "beta@example.test",
+                    "created_on": "2025-03-02",
+                },
+            ]
+        },
+    )
+    excluded_rows = [
+        {
+            "source_object": "crm_source_contacts",
+            "source_row_index": 1,
+            "reason": "Proposed exclusion to be returned",
+        }
+    ]
+    simulation = _create_simulation(fixture, excluded_rows=excluded_rows).json()
+    assert simulation["status"] == "BLOCKED"
+    state = simulation["exclusion_approval"]
+    returned = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "RETURNED",
+            "reason": "Exclusion reason is not sufficient",
+            "expected_package_sha256": simulation["package_sha256"],
+            "expected_exclusion_set_sha256": state["exclusion_set_sha256"],
+        },
+    )
+    assert returned.status_code == 201, returned.text
+    returned_body = returned.json()
+    assert returned_body["status"] == "RETURNED"
+    assert returned_body["approved"] is False
+    assert returned_body["valid"] is False
+    readiness = client.get(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/readiness",
+        headers={HEADER: ALPHA_REVIEWER},
+    ).json()
+    assert readiness["status"] == "BLOCKED"
+    assert "EXCLUSION_APPROVAL_REQUIRED" in readiness["blocker_codes"]
+    assert readiness["exclusion_approval"]["status"] == "RETURNED"
+    signoff = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/signoffs",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "returned exclusion approval must block signoff",
+            "expected_package_sha256": simulation["package_sha256"],
+        },
+    )
+    assert signoff.status_code == 409
+    assert signoff.json()["error"]["code"] == "SIMULATION_NOT_READY"
+    # One exclusion decision per simulation; a new decision needs a new simulation.
+    second = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "cannot overwrite prior decision",
+            "expected_package_sha256": simulation["package_sha256"],
+            "expected_exclusion_set_sha256": state["exclusion_set_sha256"],
+        },
+    )
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "EXCLUSION_APPROVAL_EXISTS"
+    # Stored exclusion approvals are immutable.
+    with psycopg.connect(seeded_database_url) as db:
+        with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+            db.execute(
+                "UPDATE simulation_exclusion_approvals SET decision = 'APPROVED' WHERE simulation_id = %s",
+                (simulation["id"],),
+            )
+        db.rollback()
+        with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+            db.execute(
+                "DELETE FROM simulation_exclusion_approvals WHERE simulation_id = %s",
+                (simulation["id"],),
+            )
+        db.rollback()
+    # A second simulation with the same proposal can be approved and becomes ready.
+    simulation2 = _create_simulation(fixture, excluded_rows=excluded_rows).json()
+    state2 = simulation2["exclusion_approval"]
+    approved = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation2['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "Exclusion reason accepted",
+            "expected_package_sha256": simulation2["package_sha256"],
+            "expected_exclusion_set_sha256": state2["exclusion_set_sha256"],
+        },
+    )
+    assert approved.status_code == 201, approved.text
+    assert approved.json()["status"] == "APPROVED_VALID"
+    signoff2, export2 = _signoff_and_export(simulation2)
+    assert signoff2["signoff_status"] == "SIGNED_OFF_VALID"
+    assert export2["export_manifest"]["exclusion_approval"]["status"] == "APPROVED_VALID"
+
+
+def test_rf_p08_01_no_exclusion_approval_without_proposed_exclusions(monkeypatch, seeded_database_url):
+    fixture = _create_fixture(
+        monkeypatch, seeded_database_url, domain="crm", suffix="no-exclusions"
+    )
+    simulation = _create_simulation(fixture).json()
+    assert simulation["exclusion_approval"]["required"] is False
+    state = simulation["exclusion_approval"]
+    response = client.post(
+        f"/api/v1/projects/{ALPHA_PROJECT}/simulations/{simulation['id']}/exclusion-approvals",
+        headers={HEADER: ALPHA_REVIEWER},
+        json={
+            "decision": "APPROVED",
+            "reason": "nothing to approve",
+            "expected_package_sha256": simulation["package_sha256"],
+            "expected_exclusion_set_sha256": state["exclusion_set_sha256"],
+        },
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "NO_EXCLUSIONS_TO_APPROVE"
 
 
 def test_v08_02_unresolved_mapping_and_mismatched_count_block(monkeypatch, seeded_database_url):

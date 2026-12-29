@@ -65,6 +65,16 @@ EXPORT_COLUMNS = """
     created_at
 """
 
+EXCLUSION_APPROVAL_COLUMNS = """
+    id, tenant_id, project_id, simulation_id, package_sha256,
+    exclusion_set_sha256, decision, reason, exclusions,
+    author_membership_id, author_user_id, reviewer_membership_id,
+    reviewer_user_id, created_at
+"""
+
+EXCLUSION_APPROVAL_APPROVED = "APPROVED"
+EXCLUSION_APPROVAL_RETURNED = "RETURNED"
+
 MAPPING_COLUMNS = """
     id, tenant_id, project_id, mapping_set_id, version, source_connection_id,
     target_connection_id, source_schema_snapshot_id, target_schema_snapshot_id,
@@ -87,6 +97,119 @@ def _audit(db, scope: ScopeContext, project_id: UUID, **kwargs) -> None:
         actor_membership_id=scope.membership_id,
         **kwargs,
     )
+
+
+def _row_exclusion_reason(row: dict[str, Any]) -> str:
+    errors = row.get("validation_errors") or []
+    if errors and isinstance(errors[0], dict):
+        return str(errors[0].get("message") or "")
+    return ""
+
+
+def _canonical_exclusions(exclusions: Any) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    for item in exclusions or []:
+        if not isinstance(item, dict):
+            continue
+        normalized.append(
+            {
+                "source_object": str(item.get("source_object") or ""),
+                "source_row_index": int(item.get("source_row_index")),
+                "reason": str(item.get("reason") or ""),
+            }
+        )
+    normalized.sort(
+        key=lambda entry: (
+            entry["source_object"],
+            entry["source_row_index"],
+            entry["reason"],
+        )
+    )
+    return normalized
+
+
+def _exclusion_set_sha256(exclusions: Any) -> str:
+    return sha256_json(_canonical_exclusions(exclusions))
+
+
+def _exclusion_approval_state(
+    db,
+    scope: ScopeContext,
+    project_id: UUID,
+    simulation_id: UUID | None,
+    package_sha256: str | None,
+    exclusions: Any,
+) -> dict[str, Any]:
+    normalized = _canonical_exclusions(exclusions)
+    digest = sha256_json(normalized)
+    base: dict[str, Any] = {
+        "required": bool(normalized),
+        "status": "NOT_SUBMITTED",
+        "approved": False,
+        "valid": False,
+        "exclusion_set_sha256": digest,
+        "excluded_count": len(normalized),
+        "exclusions": normalized,
+        "approval": None,
+        "reason": None,
+        "stale_reasons": [],
+        "execution_authorized": False,
+    }
+    if simulation_id is None or not normalized:
+        return base
+    row = db.execute(
+        f"""
+        SELECT {EXCLUSION_APPROVAL_COLUMNS} FROM simulation_exclusion_approvals
+        WHERE tenant_id = %s AND project_id = %s AND simulation_id = %s
+        ORDER BY created_at DESC, id DESC LIMIT 1
+        """,
+        (scope.tenant_id, project_id, simulation_id),
+    ).fetchone()
+    if row is None:
+        return base
+    stale_reasons: list[str] = []
+    if row["package_sha256"] != package_sha256:
+        stale_reasons.append("PACKAGE_MISMATCH")
+    if row["exclusion_set_sha256"] != digest:
+        stale_reasons.append("EXCLUSION_SET_MISMATCH")
+    approval = {
+        "id": str(row["id"]),
+        "simulation_id": str(row["simulation_id"]),
+        "package_sha256": row["package_sha256"],
+        "exclusion_set_sha256": row["exclusion_set_sha256"],
+        "decision": row["decision"],
+        "reason": row["reason"],
+        "exclusions": row["exclusions"] or [],
+        "author_membership_id": str(row["author_membership_id"]),
+        "author_user_id": str(row["author_user_id"]),
+        "reviewer_membership_id": str(row["reviewer_membership_id"]),
+        "reviewer_user_id": str(row["reviewer_user_id"]),
+        "created_at": _iso(row["created_at"]),
+    }
+    if row["decision"] != EXCLUSION_APPROVAL_APPROVED:
+        return {
+            **base,
+            "status": "RETURNED",
+            "approval": approval,
+            "reason": row["reason"],
+            "stale_reasons": stale_reasons,
+        }
+    if stale_reasons:
+        return {
+            **base,
+            "status": "STALE",
+            "approval": approval,
+            "reason": row["reason"],
+            "stale_reasons": stale_reasons,
+        }
+    return {
+        **base,
+        "status": "APPROVED_VALID",
+        "approved": True,
+        "valid": True,
+        "approval": approval,
+        "reason": row["reason"],
+    }
 
 
 def _load_mapping(db, scope, project_id, mapping_version_id):
@@ -360,6 +483,8 @@ def _readiness_blockers(
     package_for_rules: dict[str, Any],
     package_integrity_ok: bool,
     transformation_row: Any = True,
+    proposed_exclusions: list[dict[str, Any]] | None = None,
+    exclusion_approval: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     blockers: list[dict[str, Any]] = []
     if not package_integrity_ok:
@@ -619,6 +744,30 @@ def _readiness_blockers(
                 unexplained_rows=accounting.get("unexplained_rows"),
             )
         )
+    exclusions_for_gate = (
+        proposed_exclusions
+        if proposed_exclusions is not None
+        else package_for_rules.get("exclusions") or []
+    )
+    if exclusions_for_gate:
+        approval = exclusion_approval or {
+            "status": "NOT_SUBMITTED",
+            "approved": False,
+            "valid": False,
+            "exclusion_set_sha256": _exclusion_set_sha256(exclusions_for_gate),
+            "excluded_count": len(_canonical_exclusions(exclusions_for_gate)),
+        }
+        if not approval.get("approved"):
+            blockers.append(
+                _blocker(
+                    "EXCLUSION_APPROVAL_REQUIRED",
+                    "Proposed exclusions require an independent reviewer approval bound to the exact rows, reasons and package before readiness.",
+                    approval_status=approval.get("status"),
+                    excluded_count=approval.get("excluded_count"),
+                    exclusion_set_sha256=approval.get("exclusion_set_sha256"),
+                    stale_reasons=list(approval.get("stale_reasons") or []),
+                )
+            )
     invalid_rows = int(accounting.get("held") or 0) + int(accounting.get("rejected") or 0)
     if invalid_rows > 0:
         blockers.append(
@@ -706,6 +855,14 @@ def _runtime_readiness(
         (scope.tenant_id, project_id, sim_row["transformation_run_id"]),
     ).fetchone()
     accounting = package.get("accounting") or {}
+    exclusion_approval = _exclusion_approval_state(
+        db,
+        scope,
+        project_id,
+        sim_row["id"],
+        sim_row["package_sha256"],
+        package.get("exclusions") or [],
+    )
     blockers = _readiness_blockers(
         db,
         scope,
@@ -720,6 +877,7 @@ def _runtime_readiness(
         package_for_rules=package,
         package_integrity_ok=package_integrity_ok,
         transformation_row=transformation_row,
+        exclusion_approval=exclusion_approval,
     )
     status = SIMULATION_STATUS_READY if not blockers else SIMULATION_STATUS_BLOCKED
     return {
@@ -728,6 +886,7 @@ def _runtime_readiness(
         "blocker_codes": [item["code"] for item in blockers],
         "package_sha256": sim_row["package_sha256"],
         "package_integrity_ok": package_integrity_ok,
+        "exclusion_approval": exclusion_approval,
         "stale": any(
             code.startswith("INPUT_CHANGED_")
             or code in {"MAPPING_VERSION_SUPERSEDED", "STALE_SCHEMA", "RULES_VERSION_CHANGED"}
@@ -885,6 +1044,15 @@ def create_simulation(
         "transformation_engine_version": TRANSFORMATION_ENGINE_VERSION,
         "transformation_rules_version": TRANSFORMATION_RULES_VERSION,
     }
+    proposed_exclusions = [
+        {
+            "source_object": row.get("source_object"),
+            "source_row_index": row.get("source_row_index"),
+            "reason": _row_exclusion_reason(row),
+        }
+        for row in artifact.get("rows") or []
+        if row.get("disposition") == "EXCLUDED"
+    ]
     blockers = _readiness_blockers(
         db,
         scope,
@@ -898,6 +1066,7 @@ def create_simulation(
         accounting=accounting,
         package_for_rules=package_stub,
         package_integrity_ok=True,
+        proposed_exclusions=proposed_exclusions,
     )
     readiness = {
         "status": SIMULATION_STATUS_READY if not blockers else SIMULATION_STATUS_BLOCKED,
@@ -965,7 +1134,7 @@ def create_simulation(
                     "source_row_index": row.get("source_row_index"),
                     "target_object": row.get("target_object"),
                     "reason_codes": row.get("reason_codes") or [],
-                    "reason": (row.get("validation_errors") or [{}])[0].get("message"),
+                    "reason": _row_exclusion_reason(row),
                     "masked_source_row": masked_source_row(source_row),
                 }
             )
@@ -1241,6 +1410,15 @@ def _simulation_dict(
         "manifest": package.get("manifest") or {},
         "masked_row_evidence": package.get("masked_row_evidence") or [],
         "exclusions": package.get("exclusions") or [],
+        "exclusion_approval": readiness.get("exclusion_approval")
+        or _exclusion_approval_state(
+            db,
+            scope,
+            project_id,
+            row["id"],
+            row["package_sha256"],
+            package.get("exclusions") or [],
+        ),
         "dependency_plan": {
             "plan_id": (package.get("dependency_plan") or {}).get("plan_id"),
             "status": (package.get("dependency_plan") or {}).get("status"),
@@ -1434,6 +1612,172 @@ def record_signoff(
     return _signoff_state(db, scope, project_id, row, readiness)
 
 
+def record_exclusion_approval(
+    db,
+    scope: ScopeContext,
+    project_id: UUID,
+    simulation_id: UUID,
+    *,
+    decision: str,
+    reason: str | None,
+    expected_package_sha256: str,
+    expected_exclusion_set_sha256: str,
+    correlation_id: str | None = None,
+) -> dict[str, Any]:
+    require_project_access(
+        db,
+        scope,
+        project_id,
+        action="SIMULATION_EXCLUSION_APPROVAL_CREATE",
+        allowed_roles={"REVIEWER"},
+        require_active=True,
+        correlation_id=correlation_id,
+    )
+    if decision not in (EXCLUSION_APPROVAL_APPROVED, EXCLUSION_APPROVAL_RETURNED):
+        raise ApiError(
+            422,
+            "EXCLUSION_APPROVAL_DECISION_INVALID",
+            "Exclusion approval decision must be APPROVED or RETURNED.",
+        )
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        raise ApiError(
+            422,
+            "EXCLUSION_APPROVAL_REASON_REQUIRED",
+            "An exclusion approval decision requires a reason.",
+        )
+    if len(clean_reason) > 500 or any(ord(ch) < 32 for ch in clean_reason):
+        raise ApiError(
+            422,
+            "EXCLUSION_APPROVAL_REASON_INVALID",
+            "Reason must be at most 500 characters without control characters.",
+        )
+    row = _load_simulation(db, scope, project_id, simulation_id)
+    package = row["package"] or {}
+    exclusions = _canonical_exclusions(package.get("exclusions") or [])
+    digest = sha256_json(exclusions)
+    if not exclusions:
+        raise ApiError(
+            409,
+            "NO_EXCLUSIONS_TO_APPROVE",
+            "This simulation package has no proposed exclusions to approve.",
+        )
+    package_integrity_ok = canonical_package_hash(package) == row["package_sha256"]
+    if not package_integrity_ok or expected_package_sha256 != row["package_sha256"]:
+        _audit(
+            db,
+            scope,
+            project_id,
+            action="SIMULATION_EXCLUSION_APPROVAL_BLOCKED",
+            entity_type="SIMULATION_RUN",
+            entity_id=simulation_id,
+            correlation_id=correlation_id,
+            metadata={
+                "reason_code": "PACKAGE_CHECKSUM_MISMATCH",
+                "simulation_id": simulation_id,
+                "expected_package_sha256": expected_package_sha256,
+                "stored_package_sha256": row["package_sha256"],
+            },
+        )
+        raise ApiError(
+            409,
+            "PACKAGE_CHECKSUM_MISMATCH",
+            "The submitted package checksum does not match the immutable simulation package.",
+        )
+    if expected_exclusion_set_sha256 != digest:
+        _audit(
+            db,
+            scope,
+            project_id,
+            action="SIMULATION_EXCLUSION_APPROVAL_BLOCKED",
+            entity_type="SIMULATION_RUN",
+            entity_id=simulation_id,
+            correlation_id=correlation_id,
+            metadata={
+                "reason_code": "EXCLUSION_SET_MISMATCH",
+                "simulation_id": simulation_id,
+                "expected_exclusion_set_sha256": expected_exclusion_set_sha256,
+                "actual_exclusion_set_sha256": digest,
+            },
+        )
+        raise ApiError(
+            409,
+            "EXCLUSION_SET_MISMATCH",
+            "The submitted exclusion set checksum does not match the exact proposed exclusion rows and reasons.",
+        )
+    author_user_id = db.execute(
+        "SELECT user_id FROM memberships WHERE tenant_id = %s AND id = %s",
+        (scope.tenant_id, row["created_by_membership_id"]),
+    ).fetchone()["user_id"]
+    if str(author_user_id) == str(scope.user_id):
+        raise ApiError(
+            403,
+            "SELF_APPROVAL_NOT_ALLOWED",
+            "The simulation author cannot approve their own proposed exclusions.",
+        )
+    try:
+        with db.transaction():
+            approval_row = db.execute(
+                f"""
+                INSERT INTO simulation_exclusion_approvals (
+                    tenant_id, project_id, simulation_id, package_sha256,
+                    exclusion_set_sha256, decision, reason, exclusions,
+                    author_membership_id, author_user_id,
+                    reviewer_membership_id, reviewer_user_id
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING {EXCLUSION_APPROVAL_COLUMNS}
+                """,
+                (
+                    scope.tenant_id,
+                    project_id,
+                    simulation_id,
+                    row["package_sha256"],
+                    digest,
+                    decision,
+                    clean_reason,
+                    Jsonb(exclusions),
+                    row["created_by_membership_id"],
+                    author_user_id,
+                    scope.membership_id,
+                    scope.user_id,
+                ),
+            ).fetchone()
+            _audit(
+                db,
+                scope,
+                project_id,
+                action="SIMULATION_EXCLUSION_APPROVAL_RECORDED",
+                entity_type="SIMULATION_EXCLUSION_APPROVAL",
+                entity_id=approval_row["id"],
+                correlation_id=correlation_id,
+                metadata={
+                    "simulation_id": simulation_id,
+                    "exclusion_approval_id": approval_row["id"],
+                    "decision": decision,
+                    "package_sha256": row["package_sha256"],
+                    "exclusion_set_sha256": digest,
+                    "excluded_count": len(exclusions),
+                    "independent_reviewer": True,
+                    "execution_authorized": False,
+                },
+            )
+    except psycopg.errors.UniqueViolation as exc:
+        raise ApiError(
+            409,
+            "EXCLUSION_APPROVAL_EXISTS",
+            "This simulation package already has a recorded exclusion approval. Create a new simulation for changes.",
+        ) from exc
+    return _exclusion_approval_state(
+        db,
+        scope,
+        project_id,
+        simulation_id,
+        row["package_sha256"],
+        package.get("exclusions") or [],
+    )
+
+
 def _export_dict(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
@@ -1524,6 +1868,7 @@ def create_export(
         "dependency_plan": package.get("dependency_plan") or {},
         "masked_row_evidence": package.get("masked_row_evidence") or [],
         "exclusions": package.get("exclusions") or [],
+        "exclusion_approval": readiness.get("exclusion_approval") or {},
         "known_limitations": package.get("known_limitations") or KNOWN_LIMITATIONS,
         "readiness": readiness,
         "zero_write": {
@@ -1589,7 +1934,13 @@ def create_export(
 
 def list_exports(db, scope, project_id, simulation_id, *, correlation_id=None):
     require_project_access(
-        db, scope, project_id, action="SIMULATION_EXPORT_LIST", correlation_id=correlation_id
+        db,
+        scope,
+        project_id,
+        action="SIMULATION_EXPORT_LIST",
+        allowed_roles={"REVIEWER"},
+        require_active=True,
+        correlation_id=correlation_id,
     )
     _load_simulation(db, scope, project_id, simulation_id)
     rows = db.execute(
@@ -1600,12 +1951,32 @@ def list_exports(db, scope, project_id, simulation_id, *, correlation_id=None):
         """,
         (scope.tenant_id, project_id, simulation_id),
     ).fetchall()
+    _audit(
+        db,
+        scope,
+        project_id,
+        action="SIMULATION_EXPORT_LISTED",
+        entity_type="SIMULATION_RUN",
+        entity_id=simulation_id,
+        correlation_id=correlation_id,
+        metadata={
+            "simulation_id": simulation_id,
+            "export_count": len(rows),
+            "reviewer_only": True,
+        },
+    )
     return [_export_dict(row) for row in rows]
 
 
 def get_export(db, scope, project_id, simulation_id, export_id, *, correlation_id=None):
     require_project_access(
-        db, scope, project_id, action="SIMULATION_EXPORT_READ", correlation_id=correlation_id
+        db,
+        scope,
+        project_id,
+        action="SIMULATION_EXPORT_READ",
+        allowed_roles={"REVIEWER"},
+        require_active=True,
+        correlation_id=correlation_id,
     )
     _load_simulation(db, scope, project_id, simulation_id)
     row = db.execute(
@@ -1617,4 +1988,20 @@ def get_export(db, scope, project_id, simulation_id, export_id, *, correlation_i
     ).fetchone()
     if row is None:
         raise ApiError(404, "SIMULATION_EXPORT_NOT_FOUND", "Simulation export was not found.")
+    _audit(
+        db,
+        scope,
+        project_id,
+        action="SIMULATION_EXPORT_READ",
+        entity_type="SIMULATION_EXPORT",
+        entity_id=export_id,
+        correlation_id=correlation_id,
+        metadata={
+            "simulation_id": simulation_id,
+            "export_id": export_id,
+            "package_sha256": row["package_sha256"],
+            "export_sha256": row["export_sha256"],
+            "reviewer_only": True,
+        },
+    )
     return _export_dict(row)
