@@ -279,8 +279,8 @@ function MappingWorkspace({ subject, projectId, canManage, canReview, projectAct
       <section className="p01-card">
         <div className="p01-card-heading">
           <div>
-            <span className="eyebrow">P04 MAPPING STUDIO</span>
-            <h2>Deterministic entity and field mapping</h2>
+            <span className="eyebrow">MAPPING</span>
+            <h2>Map source objects and fields to the target</h2>
           </div>
           <span className="p01-muted">
             Rules {version?.rules_version ?? 'p04-rules-v1'} · Score rank only · No AI approval · No destination write

@@ -320,8 +320,8 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
       <section className="p01-card">
         <div className="p01-card-heading">
           <div>
-            <span className="eyebrow">P06 IDENTITY AND DEPENDENCY INTELLIGENCE</span>
-            <h2>Dependency explorer, identity exception queue and ordered plan</h2>
+            <span className="eyebrow">RELATIONSHIPS</span>
+            <h2>Match identity keys and order parent records before child records</h2>
           </div>
           <span className="p01-muted">
             Declared keys and declared relationships only · No guessed foreign keys · No automatic merge · No destination write
@@ -656,7 +656,7 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
             <div className="p01-card-heading">
               <div>
                 <span className="eyebrow">IDENTITY REGISTRIES</span>
-                <h2>Scoped source identity and target-key evidence</h2>
+                <h2>How source rows match target keys</h2>
               </div>
               <span className="p01-muted">{registries.length} registry version(s)</span>
             </div>
@@ -766,8 +766,8 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
           <section className="p01-card" data-testid="dependency-explorer">
             <div className="p01-card-heading">
               <div>
-                <span className="eyebrow">DEPENDENCY EXPLORER</span>
-                <h2>Deterministic parent-before-child ordered plan</h2>
+                <span className="eyebrow">DEPENDENCY PLAN</span>
+                <h2>Parent-before-child order for the target objects</h2>
               </div>
               <span className="p01-muted">{plans.length} plan version(s)</span>
             </div>
@@ -985,8 +985,8 @@ function DependenciesWorkspace({ subject, projectId, canManage, projectActive }:
           <section className="p01-card" data-testid="dependency-exception-queue">
             <div className="p01-card-heading">
               <div>
-                <span className="eyebrow">IDENTITY EXCEPTION QUEUE</span>
-                <h2>Held identities, orphans, ambiguities and blocked cycles</h2>
+                <span className="eyebrow">RELATIONSHIP EXCEPTIONS</span>
+                <h2>Rows that need a fix or a decision</h2>
               </div>
               <span className="p01-muted">{exceptions.length} exception(s)</span>
             </div>

@@ -95,7 +95,7 @@ function TransformationWorkspace({ subject, projectId, canManage, projectActive 
             sourceSchemaSnapshotId: version.source_schema_snapshot_id,
             targetSchemaSnapshotId: version.target_schema_snapshot_id,
             stale: version.stale,
-            label: `Mapping v${version.version} · ${shortHash(version.artifact_sha256)}${version.stale ? ' · stale' : ''}`,
+            label: `Mapping version ${version.version}${version.stale ? ' (stale input)' : ''} · ${set.versions.length} version(s) in this mapping · saved ${formatDate(version.created_at)}`
           });
         });
       });
@@ -208,8 +208,9 @@ function TransformationWorkspace({ subject, projectId, canManage, projectActive 
           </span>
         </div>
         <p className="p01-copy">
-          Pick the exact mapping version and SOURCE snapshot. Every selected source row gets one
-          explicit disposition: transformed, held, rejected or excluded. Runs are immutable; the
+          Pick the exact mapping version and source snapshot. Every selected source row gets one
+          outcome: transformed, held, rejected or excluded. A transformed row passed the rules.
+          A held row needs a manual check. A rejected row failed a rule. Runs are immutable; the
           preview never writes to a destination.
         </p>
         {writable ? (
@@ -250,7 +251,9 @@ function TransformationWorkspace({ subject, projectId, canManage, projectActive 
                 {sourceSnapshots.length === 0 && <option value="">No SOURCE snapshot exists</option>}
                 {sourceSnapshots.map((snapshot) => (
                   <option key={snapshot.id} value={snapshot.id}>
-                    v{snapshot.version} · {snapshot.row_count} rows · {formatDate(snapshot.captured_at)}
+                    Snapshot v{snapshot.version} · {snapshot.row_count} rows ·{' '}
+                    {snapshot.selected_objects.join(', ') || 'no objects'} ·{' '}
+                    {formatDate(snapshot.captured_at)}
                   </option>
                 ))}
               </select>
@@ -340,7 +343,8 @@ function TransformationWorkspace({ subject, projectId, canManage, projectActive 
                       {runs.map((run) => (
                         <option key={run.id} value={run.id}>
                           {formatDate(run.created_at)} · {run.summary.source_row_count} rows ·{' '}
-                          {shortHash(run.artifact_sha256)}
+                          {run.summary.transformed_count} transformed · {run.summary.held_count} held ·{' '}
+                          {run.summary.rejected_count} rejected
                         </option>
                       ))}
                     </select>
@@ -377,8 +381,8 @@ function TransformationWorkspace({ subject, projectId, canManage, projectActive 
                       </div>
                     </div>
                     <p className="p01-muted-note">
-                      These are P07 transformation run totals. The P08 simulation package keeps its
-                      own independent row accounting; do not treat this run as a ready package.
+                      These are preview totals for this run only. A simulation package keeps its own
+                      separate row accounting. A completed preview is not a ready package.
                     </p>
                     <details className="p01-audit-row">
                       <summary>
@@ -458,10 +462,14 @@ function TransformationWorkspace({ subject, projectId, canManage, projectActive 
             <section className="p01-card" data-testid="transformation-exception-centre">
               <div className="p01-card-heading">
                 <div>
-                  <span className="eyebrow">EXCEPTION CENTRE</span>
+                  <span className="eyebrow">EXCEPTIONS</span>
                   <h2>
-                    Held, rejected and excluded rows <span className="count-pill">{exceptions.length}</span>
+                    Rows that need attention <span className="count-pill">{exceptions.length}</span>
                   </h2>
+                  <p className="p01-copy">
+                    Held, rejected and excluded rows from this preview run. A blocking row must be
+                    fixed or proposed for exclusion before a simulation can pass readiness.
+                  </p>
                 </div>
                 <span className="p01-muted">Server exception records for this run</span>
               </div>

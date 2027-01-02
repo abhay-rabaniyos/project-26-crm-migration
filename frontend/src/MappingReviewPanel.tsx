@@ -152,8 +152,8 @@ function MappingReviewPanel({
     <section className="p01-card" data-testid="mapping-review-panel">
       <div className="p01-card-heading">
         <div>
-          <span className="eyebrow">P05 SEMANTIC REVIEW AND APPROVAL</span>
-          <h2>AI proposals stay separate from the approved mapping</h2>
+          <span className="eyebrow">SEMANTIC REVIEW</span>
+          <h2>Optional suggestions stay separate from the mapped fields</h2>
         </div>
         <span className="p01-muted">
           {approval

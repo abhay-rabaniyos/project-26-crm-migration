@@ -72,6 +72,26 @@ function readinessClass(status: string): string {
   return status === 'READY_FOR_APPROVAL' ? 'ok' : 'danger';
 }
 
+function plainPlanStatus(status: string): string {
+  if (status === 'ORDERED_PLAN_READY') return 'ready (ordered)';
+  if (status === 'BLOCKED_UNRESOLVED') return 'blocked by unresolved rows';
+  if (status === 'BLOCKED_CYCLE') return 'blocked by a cycle';
+  return status.replace(/_/g, ' ').toLowerCase();
+}
+
+function queueStateLabel(readiness: SimulationReadiness | null): string {
+  if (!readiness) return 'Status unavailable';
+  if (readiness.status === 'READY_FOR_APPROVAL') {
+    if (readiness.signoff?.valid) return 'Signed off (assessment only)';
+    if (readiness.signoff?.signoff) return 'Sign-off recorded';
+    return 'Ready for reviewer signoff';
+  }
+  if (readiness.blocker_codes.includes('EXCLUSION_APPROVAL_REQUIRED')) {
+    return 'Needs an exclusion decision';
+  }
+  return 'Blocked — resolve blockers';
+}
+
 function SimulationWorkspace({ subject, projectId, canManage, canReview, projectActive }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -91,6 +111,10 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
   const [planId, setPlanId] = useState('');
   const [exclusionDrafts, setExclusionDrafts] = useState<ExclusionDraft[]>([]);
   const [decisionReason, setDecisionReason] = useState('');
+  const [queue, setQueue] = useState<
+    Array<{ item: SimulationRun; readiness: SimulationReadiness | null }>
+  >([]);
+  const [queueLoading, setQueueLoading] = useState(false);
 
   const writable = canManage && projectActive;
   const reviewerActive = canReview && projectActive;
@@ -137,6 +161,35 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
     );
   }, [subject, projectId]);
 
+  const refreshQueue = useCallback(async () => {
+    if (!canReview) {
+      setQueue([]);
+      return;
+    }
+    setQueueLoading(true);
+    try {
+      const simList = await listSimulations(subject, projectId);
+      const ordered = [...simList.items].sort(
+        (left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
+      );
+      const items = await Promise.all(
+        ordered.slice(0, 20).map(async (item) => {
+          try {
+            const runtime = await getSimulationReadiness(subject, projectId, item.id);
+            return { item, readiness: runtime };
+          } catch {
+            return { item, readiness: null };
+          }
+        }),
+      );
+      setQueue(items);
+    } catch {
+      setQueue([]);
+    } finally {
+      setQueueLoading(false);
+    }
+  }, [subject, projectId, canReview]);
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -148,6 +201,7 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
     setSelectedExport(null);
     setDecisionReason('');
     refreshList()
+      .then(() => refreshQueue())
       .catch((cause) => {
         if (!cancelled) setError(messageOf(cause));
       })
@@ -157,7 +211,7 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
     return () => {
       cancelled = true;
     };
-  }, [refreshList]);
+  }, [refreshList, refreshQueue]);
 
   const loadSelected = useCallback(
     async (simulationId: string) => {
@@ -294,6 +348,7 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
     setError('');
     try {
       await loadSelected(selectedId);
+      void refreshQueue();
       setNotice('Readiness refreshed from the server.');
     } catch (cause) {
       setError(messageOf(cause));
@@ -320,8 +375,9 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
         expected_exclusion_set_sha256: readiness.exclusion_approval.exclusion_set_sha256,
       });
       setDecisionReason('');
-      setNotice(`Exclusion decision ${decision} recorded for the exact package and exclusion set.`);
+      setNotice(`Exclusion decision ${decision} recorded for the exact package and exclusion set. Current readiness is refreshed from the server below.`);
       await loadSelected(detail.id);
+      void refreshQueue();
     } catch (cause) {
       setError(messageOf(cause));
       try {
@@ -358,8 +414,9 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
         expected_package_sha256: latest.package_sha256,
       });
       setDecisionReason('');
-      setNotice(`Signoff decision ${decision} recorded against package ${shortHash(latest.package_sha256)}.`);
+      setNotice(`Signoff decision ${decision} recorded against package ${shortHash(latest.package_sha256)}. Current readiness is refreshed from the server below.`);
       await loadSelected(detail.id);
+      void refreshQueue();
     } catch (cause) {
       setError(messageOf(cause));
       try {
@@ -387,6 +444,7 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
         `Export ${shortHash(created.id)} recorded with ${created.row_count} rows and export SHA ${shortHash(created.export_sha256)}. This is an evidence package, not execution permission.`,
       );
       await loadSelected(detail.id);
+      void refreshQueue();
       setSelectedExport(created);
     } catch (cause) {
       setError(messageOf(cause));
@@ -442,6 +500,61 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
   const signoffValid = Boolean(signoffState?.valid);
   const maskedRows = detail?.masked_row_evidence ?? [];
 
+  const reviewerDecisions = [
+    {
+      key: 'exclusion',
+      title: 'Proposed exclusion set',
+      why: 'Decide whether the exact listed rows and reasons may be excluded from this package.',
+      state: !exclusionState?.required
+        ? 'No exclusion proposed'
+        : exclusionState.status.replace(/_/g, ' '),
+      consequence:
+        'The server recalculates readiness after the decision. Sign-off stays a separate step and is never assumed.',
+      permitted: canApproveExclusion,
+      hint: !exclusionState?.required
+        ? 'This package proposes no exclusion, so there is nothing to decide here.'
+        : exclusionState.approval
+          ? 'A decision is already recorded for this package and cannot be changed.'
+          : !reviewerActive
+            ? 'Only an independent REVIEWER with an active REVIEWER grant on an active project can decide.'
+            : 'Add a reason in the exclusion decision form below to enable the action.',
+    },
+    {
+      key: 'signoff',
+      title: 'Independent sign-off',
+      why: 'Decide whether this exact package may proceed to a restricted evidence export.',
+      state: existingSignoff
+        ? `${existingSignoff.decision} recorded`
+        : (signoffState?.signoff_status ?? 'NOT_SIGNED_OFF').replace(/_/g, ' '),
+      consequence:
+        'Sign-off is stored against the exact package digest. It does not authorize a migration or a destination write.',
+      permitted: canDecideSignoff && readyNow,
+      hint: existingSignoff
+        ? 'A signoff already exists for this package. Create a new simulation for a change.'
+        : !reviewerActive
+          ? 'Only an independent REVIEWER with an active REVIEWER grant on an active project can sign off.'
+          : !readyNow
+            ? 'Approval is allowed only when current server readiness is READY_FOR_APPROVAL.'
+            : 'Add a reason in the signoff form below to enable the action.',
+    },
+    {
+      key: 'export',
+      title: 'Restricted export',
+      why: 'Create an evidence-only package from the transformed rows.',
+      state: exports.length > 0 ? `${exports.length} export(s) recorded` : 'Not created',
+      consequence:
+        'Only transformed rows enter the export. An export is history evidence, not migration authorization.',
+      permitted: reviewerActive && readyNow && signoffValid,
+      hint: !reviewerActive
+        ? 'Export is available to an independent REVIEWER with an active project grant only.'
+        : !readyNow
+          ? 'Export needs current server readiness READY_FOR_APPROVAL.'
+          : !signoffValid
+            ? 'Export needs a valid signoff for this exact package.'
+            : 'Create the export in the export card below.',
+    },
+  ];
+
   return (
     <div className="p01-stack" data-testid="simulation-workspace">
       <section className="p01-card">
@@ -495,7 +608,9 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
                   {sourceSnapshots.length === 0 && <option value="">No SOURCE snapshot exists</option>}
                   {sourceSnapshots.map((snapshot) => (
                     <option key={snapshot.id} value={snapshot.id}>
-                      v{snapshot.version} · {snapshot.row_count} rows · {formatDate(snapshot.captured_at)}
+                      Snapshot v{snapshot.version} · {snapshot.row_count} rows ·{' '}
+                      {snapshot.selected_objects.join(', ') || 'no objects'} ·{' '}
+                      {formatDate(snapshot.captured_at)}
                     </option>
                   ))}
                 </select>
@@ -511,7 +626,8 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
                   {plans.length === 0 && <option value="">No relationship plan exists</option>}
                   {plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.status} · {formatDate(plan.created_at)} · {shortHash(plan.artifact_sha256)}
+                      Plan {plainPlanStatus(plan.status)} · orphans {plan.summary.orphan_count} ·{' '}
+                      {formatDate(plan.created_at)}
                     </option>
                   ))}
                 </select>
@@ -624,7 +740,76 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
           Loading simulation evidence…
         </div>
       ) : (
-        <>
+        <div className={canReview ? 'rd-workspace' : 'rd-single'}>
+          {canReview && (
+            <aside className="rd-queue" data-testid="review-queue" aria-label="Review queue">
+              <div className="rd-queue-head">
+                <span className="eyebrow">REVIEW QUEUE</span>
+                <h2>Simulation packages</h2>
+                <p>
+                  One list of packages. Select an item to inspect it. Each package keeps its own
+                  readiness and blockers.
+                </p>
+                <button
+                  className="p01-secondary-button"
+                  data-testid="refresh-readiness-button"
+                  disabled={Boolean(busy) || !selectedId}
+                  onClick={refreshReadiness}
+                >
+                  {busy === 'readiness' || busy === 'selected' ? 'Refreshing…' : 'Refresh readiness'}
+                </button>
+              </div>
+              {queueLoading && queue.length === 0 ? (
+                <div className="empty-inline">Loading review queue…</div>
+              ) : queue.length === 0 ? (
+                <div className="empty-inline">No simulation package exists for this project yet.</div>
+              ) : (
+                <ul className="rd-queue-list">
+                  {queue.map(({ item, readiness: itemReadiness }, index) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        data-testid={`queue-package-${item.id}`}
+                        className={`rd-queue-item ${selectedId === item.id ? 'active' : ''}`}
+                        aria-current={selectedId === item.id ? 'true' : undefined}
+                        onClick={() => setSelectedId(item.id)}
+                      >
+                        <span className="rd-queue-top">
+                          <strong>
+                            {index === 0 ? 'Latest package' : 'Older package'} ·{' '}
+                            {shortHash(item.package_sha256)}
+                          </strong>
+                          <span
+                            className={`assess-pill ${
+                              itemReadiness
+                                ? itemReadiness.status === 'READY_FOR_APPROVAL'
+                                  ? 'ok'
+                                  : 'danger'
+                                : 'neutral'
+                            }`}
+                          >
+                            {queueStateLabel(itemReadiness)}
+                          </span>
+                        </span>
+                        <span className="rd-queue-meta">{formatDate(item.created_at)}</span>
+                        <span className="rd-queue-meta">
+                          {itemReadiness
+                            ? `${itemReadiness.blockers.length} blocker(s) for this package`
+                            : 'Readiness could not be loaded'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="rd-queue-note">
+                Older packages stay read-only evidence. They do not change the readiness of the
+                selected package.
+              </p>
+            </aside>
+          )}
+          <div className="rd-inspector">
+          {!canReview && (
           <section className="p01-card" data-testid="simulation-list-card">
             <div className="p01-card-heading">
               <div>
@@ -672,9 +857,44 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
               </div>
             )}
           </section>
+          )}
 
           {detail && readiness && (
             <>
+              {canReview && (
+                <section className="p01-card" data-testid="reviewer-decisions-card">
+                  <div className="p01-card-heading">
+                    <div>
+                      <span className="eyebrow">WHAT REQUIRES A DECISION</span>
+                      <h2>Reviewer decisions for this exact package</h2>
+                    </div>
+                    <span className="p01-muted">
+                      Package {shortHash(readiness.package_sha256)} · created{' '}
+                      {formatDate(detail.created_at)}
+                    </span>
+                  </div>
+                  <p className="p01-copy">
+                    Each item is a separate decision. The list shows the current state from the
+                    server and what is permitted now. Nothing here is pre-approved.
+                  </p>
+                  <div className="rd-decision-list">
+                    {reviewerDecisions.map((item) => (
+                      <article className="rd-decision" key={item.key} data-testid={`decision-${item.key}`}>
+                        <div className="rd-decision-head">
+                          <strong>{item.title}</strong>
+                          <span className={`assess-pill ${item.permitted ? 'ok' : 'neutral'}`}>
+                            {item.permitted ? 'Action available below' : 'Not available now'}
+                          </span>
+                        </div>
+                        <p><span className="rd-decision-label">Why:</span> {item.why}</p>
+                        <p><span className="rd-decision-label">Current state:</span> {item.state}</p>
+                        <p><span className="rd-decision-label">Consequence:</span> {item.consequence}</p>
+                        <p className="rd-decision-hint">{item.hint}</p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
               <section className="p01-card" data-testid="simulation-readiness-card">
                 <div className="p01-card-heading">
                   <div>
@@ -798,8 +1018,8 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
                 </div>
                 <p className="p01-muted">
                   These values come from the server package accounting. Only transformed rows are
-                  eligible for an export package; held, rejected and excluded rows never enter an
-                  export. This is P08 independent accounting, separate from the P07 run totals.
+                  eligible for an export package. Held, rejected and excluded rows never enter an
+                  export. These totals are separate from the preview run totals.
                 </p>
                 {accounting.by_source_object && Object.keys(accounting.by_source_object).length > 0 && (
                   <div className="discovery-table-scroll">
@@ -1199,7 +1419,8 @@ function SimulationWorkspace({ subject, projectId, canManage, canReview, project
           {!detail && simulations.length > 0 && busy === 'selected' && (
             <div className="p01-state">Loading selected simulation evidence…</div>
           )}
-        </>
+          </div>
+        </div>
       )}
     </div>
   );

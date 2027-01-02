@@ -300,8 +300,8 @@ function ConnectionWorkspace({ subject, projectId, canManage, projectActive }: P
       <section className="p01-card">
         <div className="p01-card-heading">
           <div>
-            <span className="eyebrow">P02 CONNECTOR WORKSPACE</span>
-            <h2>Read-only connections and snapshots</h2>
+            <span className="eyebrow">CONNECTIONS</span>
+            <h2>Read-only source and target connections</h2>
           </div>
           <span className="p01-muted">
             No external writes · Secrets by environment reference

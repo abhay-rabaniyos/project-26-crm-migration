@@ -289,8 +289,8 @@ function DiscoveryWorkspace({ subject, projectId, canManage, projectActive }: Pr
       <section className="p01-card">
         <div className="p01-card-heading">
           <div>
-            <span className="eyebrow">P03 DISCOVERY WORKSPACE</span>
-            <h2>Schema discovery, profiling and drift evidence</h2>
+            <span className="eyebrow">DISCOVERY</span>
+            <h2>Explore source snapshots and profile their fields</h2>
           </div>
           <span className="p01-muted">
             Masked samples and aggregates by default · No mapping approval · No inferred FK enforcement
