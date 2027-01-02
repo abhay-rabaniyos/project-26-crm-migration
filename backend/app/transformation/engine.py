@@ -610,9 +610,22 @@ def _normalize_source_rows(source_rows: Any) -> dict[str, list[tuple[int, dict[s
     return result
 
 
-def _field_target_object(field: dict[str, Any]) -> str:
+def _field_target_object(field: dict[str, Any], target_object_names: set[str] | None = None) -> str:
     target_field = str(field.get("target_field") or "")
+    if target_object_names:
+        matches = [
+            name for name in target_object_names if name and target_field.startswith(name + ".")
+        ]
+        if matches:
+            return max(matches, key=len)
     return target_field.split(".", 1)[0] if "." in target_field else target_field
+
+
+def _target_column_name(target_field: str, target_object: str) -> str:
+    prefix = f"{target_object}."
+    if target_object and target_field.startswith(prefix):
+        return target_field[len(prefix):]
+    return target_field.split(".", 1)[1] if "." in target_field else target_field
 
 
 def _field_source_object(field: dict[str, Any]) -> str | None:
@@ -659,11 +672,13 @@ def build_transformation_artifact(
 
     target_columns = _target_columns(target_schema)
     fields = list(mapping_artifact.get("fields") or [])
+    target_objects = list(target_schema.get("objects") or [])
+    target_object_names = {str(obj.get("name") or "") for obj in target_objects}
 
     # group fields by target object
     fields_by_target: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for field in fields:
-        fields_by_target[_field_target_object(field)].append(field)
+        fields_by_target[_field_target_object(field, target_object_names)].append(field)
 
     # determine source object per target object
     source_object_by_target: dict[str, str | None] = {}
@@ -683,7 +698,7 @@ def build_transformation_artifact(
     if relationship_plan is not None:
         fk_ready = str(relationship_plan.get("status")) == "ORDERED_PLAN_READY"
 
-    for target_obj_def in sorted(target_schema.get("objects") or [], key=lambda x: str(x.get("name") or "")):
+    for target_obj_def in sorted(target_objects, key=lambda x: str(x.get("name") or "")):
         target_obj_name = str(target_obj_def.get("name") or "")
         field_list = fields_by_target.get(target_obj_name, [])
         if not field_list:
@@ -702,7 +717,7 @@ def build_transformation_artifact(
             # map fields
             for field in field_list:
                 target_field = str(field.get("target_field") or "")
-                target_column = target_field.split(".", 1)[1] if "." in target_field else target_field
+                target_column = _target_column_name(target_field, target_obj_name)
                 disposition = str(field.get("disposition") or "")
                 transform = field.get("transform")
                 default_value = field.get("default_value")

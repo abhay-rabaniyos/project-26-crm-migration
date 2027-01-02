@@ -227,3 +227,36 @@ def test_p07_unicode_normalization_stability():
         transform_parameters={"accounts.amount": {"precision": 2}},
     )
     assert artifact_one["artifact_sha256"] == artifact_two["artifact_sha256"]
+
+
+def test_p07_schema_qualified_target_object_maps_rows():
+    mapping = {
+        "fields": [
+            {"target_field": "public.accounts.account_id", "disposition": "AUTO_DIRECT", "source_field": "accounts.account_id"},
+            {"target_field": "public.accounts.name", "disposition": "AUTO_DIRECT", "source_field": "accounts.name"},
+        ]
+    }
+    schema = {
+        "objects": [
+            {
+                "name": "public.accounts",
+                "columns": [
+                    {"name": "account_id", "type": "text", "nullable": False},
+                    {"name": "name", "type": "text", "nullable": True},
+                ],
+                "primary_key": ["account_id"],
+                "unique_keys": [],
+                "foreign_keys": [],
+                "constraint_status": "DECLARED",
+            }
+        ]
+    }
+    artifact = build_transformation_artifact(
+        source_rows={"accounts": [(1, {"account_id": "A01", "name": "Northwind"})]},
+        mapping_artifact=mapping,
+        target_schema=schema,
+    )
+    assert artifact["summary"]["transformed_count"] == 1
+    row = artifact["rows"][0]
+    assert row["target_object"] == "public.accounts"
+    assert row["destination_row"] == {"account_id": "A01", "name": "Northwind"}

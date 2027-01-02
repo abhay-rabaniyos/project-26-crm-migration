@@ -592,6 +592,206 @@ def _lock_project_status(
         return cursor.fetchone()
 
 
+def _require_tenant_admin_for_grants(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    action: str,
+    correlation_id: str | None,
+) -> None:
+    """Grant administration is a tenant ADMIN membership capability.
+
+    The tenant ADMIN membership can assign project grants without holding a
+    grant on the project. Project evidence actions still require an explicit
+    project grant and ADMIN never bypasses that rule.
+    """
+    project = connection.execute(
+        """
+        SELECT id
+        FROM projects
+        WHERE tenant_id = %s AND id = %s
+        """,
+        (scope.tenant_id, project_id),
+    ).fetchone()
+    if project is None:
+        raise ApiError(404, "PROJECT_NOT_FOUND", "Project was not found.")
+    membership = connection.execute(
+        """
+        SELECT role, status, user_id
+        FROM memberships
+        WHERE tenant_id = %s AND id = %s
+        """,
+        (scope.tenant_id, scope.membership_id),
+    ).fetchone()
+    if (
+        membership is None
+        or membership["user_id"] != scope.user_id
+        or membership["role"] != scope.role
+    ):
+        raise ApiError(
+            403,
+            "IDENTITY_MEMBERSHIP_MISMATCH",
+            "The resolved identity does not match the supplied membership.",
+        )
+    if membership["status"] != "ACTIVE":
+        raise ApiError(403, "MEMBERSHIP_DISABLED", "The membership is disabled.")
+    if membership["role"] != "ADMIN":
+        _audit_denied_after_rollback(
+            connection,
+            scope,
+            project_id,
+            attempted_action=action,
+            reason_code="ROLE_NOT_ALLOWED",
+            correlation_id=correlation_id,
+        )
+        raise ApiError(
+            403,
+            "ROLE_NOT_ALLOWED",
+            "Only an ADMIN membership can manage project grants.",
+        )
+
+
+def list_project_grants(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    *,
+    correlation_id: str | None = None,
+) -> list[dict]:
+    """List tenant memberships and their grant on the project.
+
+    Requires an active ADMIN membership in the project tenant.
+    """
+    _require_tenant_admin_for_grants(
+        connection,
+        scope,
+        project_id,
+        action="PROJECT_GRANT_LIST",
+        correlation_id=correlation_id,
+    )
+    rows = connection.execute(
+        """
+        SELECT
+            m.id AS membership_id,
+            m.user_id AS user_id,
+            u.subject AS subject,
+            u.display_name AS display_name,
+            m.role AS membership_role,
+            m.status AS membership_status,
+            g.grant_role AS grant_role
+        FROM memberships m
+        JOIN users u ON u.id = m.user_id
+        LEFT JOIN project_grants g
+            ON g.tenant_id = m.tenant_id
+            AND g.project_id = %s
+            AND g.membership_id = m.id
+        WHERE m.tenant_id = %s
+        ORDER BY u.display_name, m.id
+        """,
+        (project_id, scope.tenant_id),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def assign_project_grant(
+    connection: psycopg.Connection,
+    scope: ScopeContext,
+    project_id: UUID,
+    membership_id: UUID,
+    *,
+    grant_role: str,
+    correlation_id: str | None = None,
+) -> dict:
+    """Create or update explicit project grant for a tenant membership.
+
+    Requires an active ADMIN membership in the project tenant.
+    """
+    _require_tenant_admin_for_grants(
+        connection,
+        scope,
+        project_id,
+        action="PROJECT_GRANT_ASSIGN",
+        correlation_id=correlation_id,
+    )
+    membership = connection.execute(
+        """
+        SELECT m.id, m.user_id, m.role, m.status, u.subject, u.display_name
+        FROM memberships m
+        JOIN users u ON u.id = m.user_id
+        WHERE m.tenant_id = %s AND m.id = %s
+        """,
+        (scope.tenant_id, membership_id),
+    ).fetchone()
+    if membership is None:
+        raise ApiError(
+            404,
+            "MEMBERSHIP_NOT_FOUND",
+            "Membership was not found in this tenant.",
+        )
+    if membership["status"] != "ACTIVE":
+        raise ApiError(403, "MEMBERSHIP_DISABLED", "The membership is disabled.")
+
+    with connection.transaction():
+        existing = connection.execute(
+            """
+            SELECT id, grant_role
+            FROM project_grants
+            WHERE tenant_id = %s AND project_id = %s AND membership_id = %s
+            FOR UPDATE
+            """,
+            (scope.tenant_id, project_id, membership_id),
+        ).fetchone()
+        if existing is None:
+            connection.execute(
+                """
+                INSERT INTO project_grants (
+                    tenant_id, project_id, membership_id, grant_role
+                )
+                VALUES (%s, %s, %s, %s)
+                """,
+                (scope.tenant_id, project_id, membership_id, grant_role),
+            )
+            previous_role = None
+            action = "PROJECT_GRANT_ASSIGNED"
+        else:
+            connection.execute(
+                """
+                UPDATE project_grants
+                SET grant_role = %s, updated_at = now()
+                WHERE tenant_id = %s AND project_id = %s AND membership_id = %s
+                """,
+                (grant_role, scope.tenant_id, project_id, membership_id),
+            )
+            previous_role = existing["grant_role"]
+            action = "PROJECT_GRANT_UPDATED"
+        _audit(
+            connection,
+            scope,
+            project_id,
+            action=action,
+            entity_type="PROJECT_GRANT",
+            entity_id=membership_id,
+            correlation_id=correlation_id,
+            metadata={
+                "membership_id": membership_id,
+                "user_subject": membership["subject"],
+                "membership_role": membership["role"],
+                "previous_grant_role": previous_role,
+                "grant_role": grant_role,
+            },
+        )
+    return {
+        "membership_id": membership["id"],
+        "user_id": membership["user_id"],
+        "subject": membership["subject"],
+        "display_name": membership["display_name"],
+        "membership_role": membership["role"],
+        "membership_status": membership["status"],
+        "grant_role": grant_role,
+    }
+
+
 def archive_project(
     connection: psycopg.Connection,
     scope: ScopeContext,

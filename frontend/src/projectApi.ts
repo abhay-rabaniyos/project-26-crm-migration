@@ -188,6 +188,39 @@ export const createProject = (
     { method: 'POST', body: JSON.stringify(payload) },
   );
 
+export type ProjectGrantMember = {
+  membership_id: string;
+  user_id: string;
+  subject: string;
+  display_name: string;
+  membership_role: string;
+  membership_status: string;
+  grant_role: string | null;
+};
+
+export type ProjectGrantListResponse = {
+  items: ProjectGrantMember[];
+  total: number;
+};
+
+export const listProjectGrants = (subject: string, projectId: string) =>
+  scopedRequest<ProjectGrantListResponse>(
+    subject,
+    `/api/v1/projects/${projectId}/grants`,
+  );
+
+export const setProjectGrant = (
+  subject: string,
+  projectId: string,
+  membershipId: string,
+  grantRole: string,
+) =>
+  scopedRequest<ProjectGrantMember>(
+    subject,
+    `/api/v1/projects/${projectId}/grants/${membershipId}`,
+    { method: 'PUT', body: JSON.stringify({ grant_role: grantRole }) },
+  );
+
 export const getScopedScenarios = (subject: string) =>
   scopedRequest<DemoScenario[]>(subject, '/api/v1/scenarios');
 

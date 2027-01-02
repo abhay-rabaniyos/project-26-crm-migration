@@ -164,6 +164,25 @@ class ProjectSummaryResponse(BaseModel):
     audit_event_count: int
 
 
+class ProjectGrantMemberResponse(BaseModel):
+    membership_id: UUID
+    user_id: UUID
+    subject: str
+    display_name: str
+    membership_role: str
+    membership_status: str
+    grant_role: str | None = None
+
+
+class ProjectGrantListResponse(BaseModel):
+    items: list[ProjectGrantMemberResponse]
+    total: int
+
+
+class ProjectGrantAssignRequest(BaseModel):
+    grant_role: Literal["ADMIN", "ANALYST", "REVIEWER", "OPERATOR"]
+
+
 class WorkflowRunResponse(BaseModel):
     id: UUID
     workflow_id: str
@@ -458,6 +477,51 @@ def get_project_summary(
             correlation_id=_correlation_id(request),
         )
     return ProjectSummaryResponse(**summary)
+
+
+@router.get(
+    "/projects/{project_id}/grants",
+    response_model=ProjectGrantListResponse,
+)
+def list_project_grants(
+    project_id: UUID,
+    request: Request,
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> ProjectGrantListResponse:
+    scope, settings = context
+    with _connection(settings) as connection:
+        rows = workspace.list_project_grants(
+            connection,
+            scope,
+            project_id,
+            correlation_id=_correlation_id(request),
+        )
+    items = [ProjectGrantMemberResponse(**row) for row in rows]
+    return ProjectGrantListResponse(items=items, total=len(items))
+
+
+@router.put(
+    "/projects/{project_id}/grants/{membership_id}",
+    response_model=ProjectGrantMemberResponse,
+)
+def assign_project_grant(
+    project_id: UUID,
+    membership_id: UUID,
+    payload: ProjectGrantAssignRequest,
+    request: Request,
+    context: tuple[ScopeContext, Settings] = Depends(require_project_scope),
+) -> ProjectGrantMemberResponse:
+    scope, settings = context
+    with _connection(settings) as connection:
+        row = workspace.assign_project_grant(
+            connection,
+            scope,
+            project_id,
+            membership_id,
+            grant_role=payload.grant_role,
+            correlation_id=_correlation_id(request),
+        )
+    return ProjectGrantMemberResponse(**row)
 
 
 @router.post(
