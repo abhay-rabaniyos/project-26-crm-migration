@@ -12,6 +12,7 @@ c20f1950d9db1c4fb6351ce1cb6beba6586ebec69194aa559abcdfb4584b087d  docs/phase-evi
 e7f18e40418f0104e65a10723fce4dcc563fb80af714cc47ddafde07a57ea99c  docs/phase-evidence/P08.1/design-concepts/screenshots/concept-c-review-desk.png
 f6ea18607bccc6450efc00c3b884923e8e4286ec05a58fe83292b14d2af9d912  docs/phase-evidence/P08.1/logs/frontend-build-refinement.log
 86c4c1a12cb30058ef972f67933ce80a9a6f5188b1f7b37e41e450a31be9af0c  docs/phase-evidence/P08.1/logs/frontend-build.log
+a957182a46d6f8e5f0a01c6601bde5b98a759ac015e568473012e58638c7c60f  docs/phase-evidence/P08.1/logs/git-push.txt
 fe88e64afdf77fb504fb567c7d35931b4bed3e8a6f80a3cb6e6b80cb14e01c36  docs/phase-evidence/P08.1/logs/negative-api-checks-refinement.log
 d14a0d9062367460a357ee2171e2131be52b4fc6b2b802ee72cd162887a65db9  docs/phase-evidence/P08.1/logs/negative-api-checks.log
 14f45f8bef59bb5453cf5152cd3e737564ec6ae69178f05703fb917746564141  docs/phase-evidence/P08.1/logs/p081-backend-full-suite.log
@@ -64,4 +65,4 @@ bf684a5f1a26617bab1dc8d0818253c10c9515a257622469da061c0baf436c69  docs/phase-evi
 8d8ea48a02e4065debfb5ebbf87a620a73cffae9f495de242ac43864b79f2dce  docs/phase-evidence/P08.1/scripts/update_p081_refinement_gaps.py
 da609aeed30c4d79199718b735e05f64adc3bad0b22afaf01d8ca4d96402e92d  docs/phase-evidence/P08.1/scripts/update_p081_research_gaps.py
 d09a2f614ea4f52ab47e0dd7bc4efd37cccfc784844cfe53b957c55bf23403d1  docs/phase-evidence/P08.1/seed_fixture_ids.json
-4adc874935068b0f9f037f9a58a48dca0d1ec67a90f94d70b4ca008ccc740abc  docs/phase-evidence/P08.1/P08.1_EVIDENCE_MANIFEST.csv
+c7e5e694d75efad044997cf8ec79ae3010b86597ae13f8abb8b7e75d44c55c7b  docs/phase-evidence/P08.1/P08.1_EVIDENCE_MANIFEST.csv
