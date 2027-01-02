@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 # P08.1 negative API parity checks against the local synthetic dev server.
+# Fixture IDs are read from the live dev database so the script does not
+# break when the local seed changes.
 set -u
 BASE="http://127.0.0.1:8000/api/v1"
-PROJECT="20000000-0000-4000-8000-000000000001"
-SIM="ccdc35b6-11f2-4157-a25b-209dfade4dc7"
-EXPORT="2e0a5dc8-b774-4443-aea2-efa0dc2002ac"
-PKG="226f1a4c0ad87117862c0f8ebce58759778040b28537ad21815c7d6610081dbf"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+
+FIXTURES="$(cd "$REPO_ROOT" && .venv/Scripts/python.exe "$SCRIPT_DIR/resolve_p081_fixture_ids.py")" || {
+  echo "Could not resolve live fixture IDs from the dev database." >&2
+  exit 1
+}
+read -r PROJECT SIM EXPORT PKG <<< "$FIXTURES"
+echo "fixtures | project=$PROJECT simulation=$SIM export=$EXPORT package_sha256=$PKG"
 
 check() {
   local label="$1" expected="$2" subject="$3" method="$4" url="$5" data="${6:-}"
@@ -30,9 +37,10 @@ check "reviewer duplicate signoff rejected" 409 dev.reviewer.alpha POST "$BASE/p
 check "absent execute route 404" 404 dev.reviewer.alpha POST "$BASE/projects/$PROJECT/simulations/$SIM/execute" "{}"
 check "beta cross-tenant simulation denied" 404 dev.analyst.beta GET "$BASE/projects/$PROJECT/simulations/$SIM"
 check "beta cross-tenant export denied" 404 dev.analyst.beta GET "$BASE/projects/$PROJECT/simulations/$SIM/exports/$EXPORT"
-# Note: operator/admin identities are not seeded in the local dev database; they return 401 IDENTITY_NOT_FOUND.
-check "unseeded operator identity rejected" 401 dev.operator.alpha POST "$BASE/projects/$PROJECT/simulations/$SIM/signoffs" "{\"decision\":\"APPROVED\",\"reason\":\"x\",\"expected_package_sha256\":\"$PKG\"}"
-check "unseeded admin identity rejected" 401 dev.admin.unassigned.alpha GET "$BASE/projects/$PROJECT/simulations/$SIM/exports"
+# Operator identity is seeded, but the operator role is not allowed to sign off.
+check "operator signoff denied" 403 dev.operator.alpha POST "$BASE/projects/$PROJECT/simulations/$SIM/signoffs" "{\"decision\":\"APPROVED\",\"reason\":\"x\",\"expected_package_sha256\":\"$PKG\"}"
+# Admin identity is seeded, but it has no assignment on this project.
+check "unassigned admin export denied" 403 dev.admin.unassigned.alpha GET "$BASE/projects/$PROJECT/simulations/$SIM/exports"
 check "multi-tenant identity fails closed" 403 dev.multi.tenant GET "$BASE/projects/$PROJECT/simulations/$SIM/exports"
 check "disabled membership denied" 403 dev.disabled.alpha GET "$BASE/projects/$PROJECT/simulations/$SIM"
 check "reviewer export get allowed" 200 dev.reviewer.alpha GET "$BASE/projects/$PROJECT/simulations/$SIM/exports/$EXPORT"

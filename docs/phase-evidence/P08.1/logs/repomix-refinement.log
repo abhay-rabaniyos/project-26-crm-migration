@@ -1,0 +1,46 @@
+[2m
+📦 Repomix v1.19.0
+[22m
+[2mNo custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.ts, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.mts, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.cts, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.js, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.mjs, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.cjs, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.json5, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.jsonc, C:\Users\ABHAY RABANIYOS\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.[22m
+[K[?25l⠋ Initializing...
+[K[1A[K[?25l⠙ Searching for files...
+[K[1A[K[?25l⠹ Searching for files...
+[K[1A[K[?25l⠸ Collecting files...
+[K[1A[K[?25l⠼ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠴ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠦ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠧ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠇ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠏ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠋ Processing file... (153/153) [2mREADME.md[22m
+[K[1A[K[?25l⠙ Running security check... (103/153) [2mREADME.md[22m
+[K[1A[K[?25l⠹ Writing output file...
+[K[1A[K[?25l⠸ Calculating metrics... (153/153) [2mfrontend/src/TransformationWorkspace.tsx[22m
+[K[1A[K[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+[2m──────────────────────────────[22m
+1.  backend/app/services/simulation.py [2m(16,682 tokens, 79,889 chars, 4.1%)[22m
+2.  frontend/src/ProjectWorkspace.tsx [2m(15,081 tokens, 72,364 chars, 3.7%)[22m
+3.  backend/tests/test_p06_identity.py [2m(13,108 tokens, 58,764 chars, 3.2%)[22m
+4.  frontend/src/styles.css [2m(12,560 tokens, 36,577 chars, 3.1%)[22m
+5.  backend/tests/test_p03_discovery.py [2m(12,538 tokens, 54,396 chars, 3.1%)[22m
+
+🔎 Security Check:
+[2m──────────────────[22m
+[32m✔[39m No suspicious files detected.
+
+
+📊 Pack Summary:
+[2m────────────────[22m
+  Total Files: 153 files
+ Total Tokens: 4,07,403 tokens
+  Total Chars: 18,91,964 chars
+       Output: repomix-output.xml
+     Security: ✔ No suspicious files detected
+
+[32m🎉 All Done![39m
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at [4mhttps://repomix.com[24m
